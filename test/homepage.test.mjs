@@ -86,7 +86,16 @@ test('标题不再用汉字数词复述技能数量', () => {
   assert.equal(html.match(/[一二三四五六七八九十两]\s*个\s*技能/g), null,
     '「五个技能」这类写法脚本正则认不出，只能靠改文案根除');
   assert.ok(html.includes('<h2 id="skills-h2">全部技能</h2>'));
-  assert.ok(html.includes('<h1>一套技能，一条命令，'), 'hero 主标题应改为不含数量的说法');
+  assert.ok(html.includes('<span class="h1-zh">一套技能，一条命令，'), 'hero 中文主标题应不含技能数量');
+  assert.ok(html.includes('<span class="h1-en">Wake-Skills</span>'), 'hero 应有衬线英文品牌名与 banner 呼应');
+});
+
+test('OG 分享大图与 summary_large_image 齐全，使用线上 https 绝对地址', () => {
+  assert.ok(html.includes('<meta property="og:image" content="https://www.uwakeme.top/wake-skills/assets/og-cover.png">'));
+  assert.ok(html.includes('<meta property="og:image:width" content="1200">'));
+  assert.ok(html.includes('<meta property="og:image:height" content="630">'));
+  assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image">'));
+  assert.ok(html.includes('<meta name="twitter:image" content="https://www.uwakeme.top/wake-skills/assets/og-cover.png">'));
 });
 
 test('首屏两处技能数量由 skills.json 注入，不写死在标记里', () => {
@@ -110,14 +119,18 @@ test('零依赖：没有外链脚本或 CDN 框架', () => {
   }
 });
 
-test('字体内联：无外链 stylesheet，@font-face 走 data: URI（保单文件 + 零 CDN）', () => {
+test('字体内联：无外链 stylesheet，只保留被主视觉真正使用的两个字重，走 data: URI', () => {
   assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(html), '不应再引 Google Fonts');
   const links = html.match(/<link\b[^>]*>/g) || [];
   for (const l of links) {
     assert.ok(!/stylesheet/i.test(l), `不应有外链 stylesheet：${l}`);
   }
-  assert.ok((html.match(/@font-face/g) || []).length >= 3, '应内联 Zilla Slab 700 + JetBrains Mono 400/600');
+  assert.equal((html.match(/@font-face/g) || []).length, 2, '只内联 Zilla Slab 700 与 JetBrains Mono 400');
+  assert.ok(html.includes("font-family:'JetBrains Mono';font-style:normal;font-weight:400"), '保留 Mono 400');
+  assert.ok(!html.includes("font-family:'JetBrains Mono';font-style:normal;font-weight:600"), '去掉只用于小标签加粗的 Mono 600（省约 24KB）');
   assert.ok(html.includes('src:url(data:font/woff2;base64,'), '字体应以 base64 data URI 内联');
+  // Zilla Slab 不再只服务左上角 logo，必须用在大号首屏英文品牌标题上
+  assert.match(html, /\.h1-en\s*\{[^}]*font-family:\s*var\(--font-display\)/, '首屏英文品牌名应用衬线 display 字体');
 });
 
 test('noscript 下静态章节仍可见，且提示技能列表需要 JS', () => {
@@ -425,19 +438,24 @@ test('描述里的 HTML 片段只当文本，不生成元素', () => {
   assert.equal(findByTag(nodes['skill-list'], 'img'), null, '不该凭空长出 img 元素');
 });
 
-test('分类筛选：条数、aria-pressed 与过滤结果联动', () => {
+test('分类筛选：中文标签带计数，条数、aria-pressed 与过滤结果联动', () => {
   const { render, nodes } = loadRenderer();
   render(data);
   const chips = nodes['skill-filters'].children;
   assert.equal(chips.length, data.categories.length + 1, '应有「全部」+ 每个分类');
-  assert.equal(chips[0].textContent, '全部');
+  assert.equal(chips[0].textContent, '全部 ' + data.skills.length);
   assert.equal(chips[0].getAttribute('aria-pressed'), 'true');
-  const design = chips.find((c) => c.textContent === 'design');
-  const expected = data.skills.filter((s) => s.category === 'design').length;
+  const designCount = data.skills.filter((s) => s.category === 'design').length;
+  const design = chips.find((c) => c.getAttribute('data-category') === 'design');
+  assert.equal(design.textContent, '设计 ' + designCount, '已知分类显示中文名与计数');
+  const docChip = chips.find((c) => c.getAttribute('data-category') === 'documentation');
+  assert.equal(docChip.textContent, '文档 ' + data.skills.filter((s) => s.category === 'documentation').length);
+  const prodChip = chips.find((c) => c.getAttribute('data-category') === 'productivity');
+  assert.equal(prodChip.textContent, '效率 ' + data.skills.filter((s) => s.category === 'productivity').length);
   design.handlers.click[0]();
-  assert.equal(nodes['skill-list'].children.length, expected, '筛选后应只留该分类');
+  assert.equal(nodes['skill-list'].children.length, designCount, '筛选后应只留该分类');
   // chips 原地更新 aria-pressed，不重建：被聚焦的节点必须保留，否则键盘焦点掉回 body
-  const designAgain = nodes['skill-filters'].children.find((c) => c.textContent === 'design');
+  const designAgain = nodes['skill-filters'].children.find((c) => c.getAttribute('data-category') === 'design');
   assert.equal(designAgain, design, '筛选不应重建 chip 节点（会丢键盘焦点）');
   assert.equal(designAgain.getAttribute('aria-pressed'), 'true');
   assert.equal(nodes['skill-filters'].children[0].getAttribute('aria-pressed'), 'false');
@@ -445,17 +463,22 @@ test('分类筛选：条数、aria-pressed 与过滤结果联动', () => {
   assert.equal(nodes['skill-list'].children.length, data.skills.length, '切回「全部」应复原');
 });
 
-test('分类筛选使用原生 button，保留键盘激活与焦点语义', () => {
+test('分类筛选：未知分类 slug 回退显示原名；原生 button 保留键盘语义', () => {
+  const custom = {
+    count: 1, categories: ['devops'],
+    skills: [{ ...data.skills[0], category: 'devops' }],
+  };
   const { render, nodes } = loadRenderer();
-  render(data);
-  const chip = nodes['skill-filters'].children.find((c) => c.textContent === 'design');
+  render(custom);
+  const chip = nodes['skill-filters'].children.find((c) => c.getAttribute('data-category') === 'devops');
+  assert.equal(chip.textContent, 'devops 1', '未知分类回退显示原始 category');
   assert.equal(chip.tagName, 'BUTTON');
   assert.equal(chip.type, 'button');
   assert.equal(chip.getAttribute('role'), undefined, '原生按钮不需要再模拟 role');
   assert.equal(chip.getAttribute('tabindex'), undefined, '原生按钮默认可聚焦');
   chip.handlers.click[0]();
-  assert.equal(nodes['skill-list'].children.length,
-    data.skills.filter((s) => s.category === 'design').length);
+  assert.equal(nodes['skill-list'].children.length, 1, '筛选 devops 应只留这 1 条');
+  assert.equal(nodes['skill-filters'].children[0].textContent, '全部 1');
 });
 
 test('深链：location.hash 命中 skill 时自动展开详情并标记 aria-expanded', () => {

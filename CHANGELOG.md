@@ -6,6 +6,7 @@
 
 ### Changed
 
+- 主页技能货架与首屏视觉重构：卡片改深色圆角卡 + 右侧 chevron 与「详情 / 收起」展开提示；筛选按钮改为中文标签带计数（`全部 6` / `设计 2` 等，未知分类回退原名）并加大触点与移动端安装区折行；砍去多余的 JetBrains Mono 600 内联字重，Zilla Slab 用于首屏大号英文品牌标题 `Wake-Skills` 与 banner 统一衬线签名，主页 HTML 从约 107.5 KB 降到约 89 KB；补 `og:image` 大图分享卡（`docs/assets/og-cover.png`，1200×630，不含易过期的版本/数量静态文字）与 `twitter:card=summary_large_image`
 - **homepage-craft 0.3.0**：新增 Step 8「回填主页地址」——部署上线后可选把公开地址回填进项目：① README 挂一行链接（位置优先挂在 H1 下方的徽章行，带 `<!-- homepage-craft:homepage -->` 不可见标记，重跑原地更新不重复插）；② 设置仓库 Website 字段（`gh repo edit --homepage`，写完回读校验）。两项分开让用户勾选，仓库 Website 字段已有别的地址时停下问用户而不是覆盖；公开地址改以 Pages API 的 `html_url` 为准——账号级或仓库级自定义域名下拼 `https://<user>.github.io/<repo>/` 是打不开的
 - **homepage-craft 0.3.1**：部署到独立 `gh-pages` 分支前先检测远端分支，区分远端错误与分支不存在；worktree 失败时停止询问，不再静默改走 `/docs` 策略；修正主页徽章格式，并补上 `~/.mavis/skills/` companion skill 探测路径
 - **review-brief 0.2.3**：跨机器或外部 AI 交接默认不生成全量 patch；仅在用户确认文件 / 提交范围、接收方与敏感信息处理方式后，导出范围限定且检查过的 patch

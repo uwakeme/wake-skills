@@ -191,3 +191,27 @@ GitHub Pages 以 `docs/` 为站点根发布时，**站点外的相对路径一�
 - [ ] 正文对比度 ≥ 4.5:1（拿不准用 python 算相对亮度）
 - [ ] 所有交互元素可聚焦（button 是真 `<button>`，不是 div onclick）
 - [ ] `prefers-reduced-motion` 下无动画残留
+
+---
+
+## 附：三个生成示例
+
+## Examples
+
+**输入**：本地 Node 库，README 英文、有 3 张截图，环境装了 frontend-design 和 ui-ux-pro-max
+
+**操作**：扫描 manifest + README + git → 内容清单（英文）→ ui-ux-pro-max 出设计系统（如：Glassmorphism + 蓝紫配色 + Inter/Space Grotesk）→ 加载 frontend-design 后写单文件页面 → 浏览器截图自检 → 写 `docs/index.html`，拷 3 张截图进 `docs/assets/`
+
+**输出**：`docs/index.html`（约 40KB）+ `docs/assets/`（3 张图）；报告注明美感来源两个 companion skill；附 GitHub Pages 开启步骤
+
+**输入**：用户给 `https://github.com/foo/bar`，本地没有代码，环境无任何设计 skill
+
+**操作**：远程模式拉 README + API → 基线按项目类型选方向（CLI 工具 → 暗色科技风）→ 图片用 raw URL → 写 `bar-homepage/index.html` → 无浏览器工具，走清单自检
+
+**输出**：`bar-homepage/index.html` 单文件；报告说明可整体拷入目标仓库 `docs/` 发布，美感来源为内置基线方向 A
+
+**输入**：Python 教程仓库，README 中文，用户说"要极简白底的感觉"
+
+**操作**：用户风格偏好直接映射基线方向 B（清爽编辑风）→ 中文页面 → 章节从简（hero + 学习内容 + 快速开始 + 链接）
+
+**输出**：`docs/index.html` 中文极简页；报告注明"用户指定风格，基线方向 B"

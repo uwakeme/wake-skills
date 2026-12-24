@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-27T03:21:05.748Z",
+  "generatedAt": "2026-12-24T16:00:32.080Z",
   "repo": {
     "user": "uwakeme",
     "repo": "wake-skills",
@@ -43,7 +43,7 @@
     },
     {
       "name": "readme-craft",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "category": "documentation",
       "keywords": [
         "readme",
@@ -73,10 +73,12 @@
       ],
       "references": [
         "banner.md",
+        "edge-cases.md",
         "gfm-syntax.md",
         "humanizer-rules.md",
         "i18n.md",
         "screenshots.md",
+        "section-details.md",
         "templates.md"
       ],
       "url": "https://github.com/uwakeme/wake-skills/tree/main/readme-craft",
@@ -153,7 +155,7 @@
     },
     {
       "name": "review-brief",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "category": "productivity",
       "keywords": [
         "code-review",
@@ -181,13 +183,16 @@
         "要走 GitHub PR / GitLab MR 的正式评论流程",
         "审查对象不是代码变更（文章、方案、文档本身）"
       ],
-      "references": [],
+      "references": [
+        "brief-template.md",
+        "scope-and-patch.md"
+      ],
       "url": "https://github.com/uwakeme/wake-skills/tree/main/review-brief",
       "installCmd": "mavis skill install https://github.com/uwakeme/wake-skills/tree/main/review-brief"
     },
     {
       "name": "homepage-craft",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "category": "design",
       "keywords": [
         "homepage",
@@ -218,6 +223,8 @@
         "项目已有 VitePress / Docusaurus / MkDocs 文档站，且用户想往文档站里加页"
       ],
       "references": [
+        "backfill.md",
+        "deploy.md",
         "design-baseline.md",
         "page-anatomy.md"
       ],

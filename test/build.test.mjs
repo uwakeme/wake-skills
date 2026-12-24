@@ -107,7 +107,8 @@ test('references 来自目录实扫而非正文解析', () => {
   const { records } = buildSkillRecords(repoRoot);
   const r = records.find((x) => x.name === 'readme-craft');
   assert.deepEqual(r.references, [
-    'banner.md', 'gfm-syntax.md', 'humanizer-rules.md', 'i18n.md', 'screenshots.md', 'templates.md',
+    'banner.md', 'edge-cases.md', 'gfm-syntax.md', 'humanizer-rules.md',
+    'i18n.md', 'screenshots.md', 'section-details.md', 'templates.md',
   ]);
   const banner = records.find((x) => x.name === 'readme-banner');
   // 列出文件名而非只比数量：新增 reference 时能从 diff 里直接看出加了什么

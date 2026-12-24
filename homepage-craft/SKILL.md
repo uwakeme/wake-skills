@@ -28,6 +28,8 @@ source: "self-authored"
 
 把一个开源仓库变成一页拿得出手的主页：素材全部来自仓库本身（README、manifest、截图、git 元信息），产物是一个单文件 HTML，双击能开、推到 GitHub Pages 就能发布。视觉质量优先借力环境里已装的设计类 skill，本 skill 负责的是"仓库 → 内容 → 页面"这条流水线和发布可用性。
 
+---
+
 ## 设计原则（贯穿整个 procedure）
 
 | 原则 | 含义 | 反例 |
@@ -159,9 +161,13 @@ git describe --tags --abbrev=0        # 最新 tag（供 version 展示）
 ### Step 6 — 写入并报告
 
 1. **输出位置**：默认 `<project-root>/docs/index.html`；`docs/` 被文档框架占用（Step 1 检出 mkdocs.yml / docusaurus.config.* 等且 docs/ 是其内容目录）→ 写 `homepage/index.html` 并在报告里说明
-2. 已有同名文件 → 先备份到**发布目录之外**：`<project-root>/.homepage-backup/<文件名>.<YYYYMMDD-HHMMSS>.bak`（`docs/` 会被 GitHub Pages 整目录发布，备份留在里面等于把旧主页一起公开）；备份目录不提交，同名备份已存在就换时间戳，绝不覆盖旧备份
-3. 页面引用的本地图片拷贝到 `docs/assets/`（与 index.html 同级），README 原引用不动
-4. 输出报告：
+2. **防覆盖守卫（先查再写，优先于备份）**：写入前若目标 `docs/index.html` 已存在，先 Read / Grep 检查是否属于**由构建脚本或数据流水线托管的主页**——命中以下任一信号即视为托管主页：
+   - 含数据注入锚点或内联数据块（如 `<!-- auto:data:begin -->`、`<!-- auto:meta`、`<script type="application/json" id="skill-data">`、`auto:hero` 类锚点注释）
+   - 仓库已有专门生成该主页的构建脚本（如 `scripts/build-site-data.mjs` 或 `package.json` 的 build 脚本声明写入 `docs/index.html`）
+   **命中时立即停止整页重写覆盖**——整页替换会毁掉锚点、内联数据与后续 build 能力，让仓库漂移检查 / pre-commit 失效。此时向用户说明发现的数据流水线并询问：① 只在该主页现有结构上按需求做局部增量修改（不重生成整页，改完跑仓库的 build / check 保持生成物同步）；② 用户明确确认废弃现有数据流水线，才允许走下方备份后覆盖。未获用户明确选择前不动文件
+3. 已有同名文件（未命中托管守卫，或用户已确认放弃托管覆盖）→ 先备份到**发布目录之外**：`<project-root>/.homepage-backup/<文件名>.<YYYYMMDD-HHMMSS>.bak`（`docs/` 会被 GitHub Pages 整目录发布，备份留在里面等于把旧主页一起公开）；备份目录不提交，同名备份已存在就换时间戳，绝不覆盖旧备份
+4. 页面引用的本地图片拷贝到 `docs/assets/`（与 index.html 同级），README 原引用不动
+5. 输出报告：
 
    ```
    已生成主页: docs/index.html（X KB + assets/ N 张图）
@@ -170,156 +176,34 @@ git describe --tags --abbrev=0        # 最新 tag（供 version 展示）
    本地预览: python -m http.server -d docs 8000
    ```
 
-5. **不静默 commit / push**——随即进入 Step 7 询问部署意向；用户拒绝部署时，在报告里补一句建议的提交说明和手动发布路径（GitHub → Settings → Pages → Source 选 /docs）
+6. **不静默 commit / push**——随即进入 Step 7 询问部署意向；用户拒绝部署时，在报告里补一句建议的提交说明和手动发布路径（GitHub → Settings → Pages → Source 选 /docs）
 
-### Step 7 — 部署到 GitHub Pages（可选，先问后动手）
+### Step 7 — 部署到 GitHub Pages（可选，先问后动手；必读 `references/deploy.md`）
 
-部署是外向操作（推代码、改仓库设置），**必须先询问**；只有用户在需求里明确说了"部署"、"发布上线"才免询问直接走。
+**执行本步（含只 commit + push 的降级路径）前必须先读 `references/deploy.md`**，里面有完整两步询问 YAML、策略 A / B 命令脚本、worktree 细节、gh api 与降级分支。
 
-**前置条件检测**（按顺序查，决定询问时给哪些选项）：
+硬约束摘要：
+- **先问后动手**：只有用户一开始就明确说"部署 / 发布上线"才免询问；`gh` 未登录降级为"只 commit + push"
+- **前置条件**：产物在 `docs/index.html`、remote 是 GitHub、`gh auth status` 通过，三者决定给哪些自动选项
+- **发布策略用户选**：A 随当前分支 + `/docs` 同提交；B 独立 `gh-pages` 分支（用 `git worktree` 临时目录操作，先 `git ls-remote --exit-code --heads origin gh-pages` 检测远端——检测报错不能当作不存在，worktree 失败停下询问、绝不静默改走 A）
+- commit 逐个 `git add` 本次生成文件，绝不 `git add -A` / `git add .`；push 绝不 `--force`，被拒停下报告；Pages 源不同（含 A/B 互切）停下问用户
+- **公开 URL 以 Pages API 的 `html_url` 为准**（`gh api repos/<user>/<repo>/pages --jq .html_url`），不自己拼 `github.io` 地址（自定义域名下会打不开）；这个地址同时给 Step 8 用
 
-| 条件 | 检测方式 | 不满足时 |
-| --- | --- | --- |
-| 产物在 `docs/index.html` | Step 6 的实际输出位置 | 输出在 `homepage/`（docs 被文档框架占用）或远程模式 → 自动部署不适用，只给手动指引 |
-| git 仓库且 remote 是 GitHub | Step 1 的 `git remote get-url origin` 提取出 `<user>/<repo>` | 非 git / 非 GitHub → 跳过自动部署；GitLab 等提示对应平台的 Pages 手动步骤 |
-| `gh` CLI 已安装且已登录 | `gh auth status`（退出码非 0 即不满足） | 降级为"只 commit + push"，Pages 开关给网页操作路径 |
+### Step 8 — 回填主页地址（可选，先问后动手；必读 `references/backfill.md`）
 
-**询问 1 — 部署意向**（优先用 `ask_user` 工具，环境没有该工具时在回复里列出选项问一次）：
+**执行本步前必须先读 `references/backfill.md`**，里面有询问 YAML、README 插入位置优先级、徽章/链接格式与 Website 字段命令细节。
 
-```yaml
-question: "主页已生成，要部署到 GitHub Pages 吗？"
-options:
-  - 自动部署（commit + push + 开启 Pages，推荐）
-  - 只 commit + push（Pages 我自己在网页上开）
-  - 不部署（文件我自己处理）
-# gh 不可用时第一个选项换成"只 commit + push"，并说明原因
-```
-
-**询问 2 — 发布策略**（仅在选择部署后问；两种都合法，把取舍说给用户听，不替用户拍板）：
-
-```yaml
-question: "主页放哪里发布？两种策略各有适用场景。"
-options:
-  - 随 main 分支 + /docs 目录（推荐）
-  - 独立 gh-pages 分支（main 只留源码）
-```
-
-一句话取舍（询问时附上）：**没有构建步骤、希望主页随仓库内容同 commit 同步**选前者；**要求 main 纯净只放源码、或将来打算上 CI 自动生成主页**选后者。
-
-**策略 A 流程（main + /docs）**：
-
-1. **commit**：只 `git add` 本次生成的文件（逐个列出 `docs/index.html`、`docs/assets/` 下实际拷贝的图片）——**绝不 `git add -A` / `git add .`**，用户工作区里其他未完成的改动不属于这次提交。提交说明风格跟随目标仓库已有提交（如 `docs: add project homepage`）
-2. **push**：`git push origin <当前分支>`——绝不 `--force`、绝不自动 pull/rebase；被拒（落后远端、分支保护）就停下报告原因，由用户决定怎么处理
-3. Pages 源 = `<当前分支>` + `/docs`（开启方式见下方"开启 Pages"）
-
-**策略 B 流程（独立 gh-pages 分支）**：
-
-发布拷贝进独立 gh-pages 分支，**全程用 git worktree 在临时目录操作，绝不切换用户工作区的分支**：
-
-1. 本地 `docs/index.html` 保留为**预览副本**（不提交进 main，报告里说明它的角色）
-2. **先检测远端 gh-pages，再决定检出还是建孤立分支**；本地分支状态不能代替远端检测：
-
-   ```bash
-   git ls-remote --exit-code --heads origin gh-pages
-   # 退出码 0：远端已有 gh-pages；2：远端确实没有；其他错误：停下报告，不能当作不存在
-   ```
-
-   - 远端已有 → 先 fetch，再检出：
-
-     ```bash
-     # 用普通 fetch：显式 refspec（gh-pages:refs/remotes/origin/gh-pages）在远端分支被重写后
-     # 会因非快进被拒；普通 fetch 走默认 refspec，会强制更新 origin/gh-pages 跟踪引用
-     git fetch origin gh-pages
-     # 本地已有 gh-pages：git worktree add .pages-tmp gh-pages
-     # 本地没有 gh-pages：git worktree add -b gh-pages .pages-tmp origin/gh-pages
-     ```
-
-   - 远端没有 → 建孤立分支；若本地已有同名分支，停下询问，不擅自重建：
-
-     ```bash
-     git worktree add --detach .pages-tmp HEAD
-     git -C .pages-tmp switch --orphan gh-pages
-     ```
-
-3. 把 `docs/index.html` 拷为 `.pages-tmp/index.html`（分支根目录），图片拷到 `.pages-tmp/assets/`；孤立分支首次提交时 worktree 里残留的旧文件都是未跟踪状态，**只 add 拷贝进去的文件**
-4. 在 worktree 内 commit（如 `docs: publish project homepage`）→ `git push origin gh-pages`——绝不 `--force`；分支已存在且落后远端被拒时停下报告
-5. `git worktree remove --force .pages-tmp`
-6. Pages 源 = `gh-pages` + `/`
-
-**开启 Pages**（两策略通用，gh api，先查再动，保证幂等）：
-
-```bash
-gh api repos/<user>/<repo>/pages        # 200 = 已开启；404 = 未开启
-gh api repos/<user>/<repo>/pages -X POST -f 'source[branch]=<分支>' -f 'source[path]=<路径>'
-# 策略 A：<分支>=当前分支，<路径>=/docs；策略 B：<分支>=gh-pages，<路径>=/
-```
-
-- 未开启（404）→ POST 创建
-- 已开启且源与本次策略一致 → 无需操作，push 完等构建即可
-- 已开启但**源不同**（包括 A/B 策略互切）→ **停下来问用户**——切换源会顶掉现有站点，不能替用户决定
-
-**等构建与报告**（两策略通用）：`gh api repos/<user>/<repo>/pages/builds/latest --jq .status` 约 15 秒轮询一次、最多 2 分钟；超时未 built 先给 URL 注明"构建中"。报告含公开 URL、构建状态、commit hash、**所用发布策略**；仓库已有自定义域名的沿用，不碰域名设置。
-
-**公开 URL 以 Pages API 返回的 `html_url` 为准**（`gh api repos/<user>/<repo>/pages --jq .html_url`），别自己拼 `https://<user>.github.io/<repo>/`——账号级或仓库级自定义域名（例如 `https://www.uwakeme.top/<repo>/`）都和它不一致，拼出来的地址打不开。这个地址同时是 Step 8 回填要用的地址。
-
-**降级分支**：
-
-- 用户选"只 commit + push"或 gh 不可用 → 按所选策略执行 commit/push 部分，附网页开启路径：`Settings → Pages → Build and deployment → Source: Deploy from a branch → <分支> + <路径>`（策略 B 还需先在本地完成 worktree 推送，或说明手工步骤）
-- 连 push 条件都不满足（无 remote、无写权限）→ 停在 commit，报告手动步骤
-- 用户选"不部署" → 什么都不做，报告里给建议的提交说明
-- 策略 B 下 worktree 创建失败（磁盘 / 权限）→ 停下报告失败原因并询问用户如何处理；不得静默回退策略 A
-
-### Step 8 — 回填主页地址（可选，先问后动手）
-
-主页部署完，地址只躺在 GitHub Pages 上：README 里没有入口，仓库首页 About 区也没有链接，别人看到仓库得自己拼 URL。回填就是把地址送到用户真正会看的地方。两项都是对外可见的仓库改动，所以**先问后动手**。
-
-**拿准地址**：用 Step 7 拿到的 Pages `html_url`（见上）。用户自己部署在别处（Vercel / Netlify / 自建域名）就用用户给的地址。拿不到任何公开地址 → 跳过本步并说明"没有可回填的地址"；远程模式（产物在 `<repo>-homepage/`，不属于目标仓库）同样跳过。
-
-**询问**（一次问完，不拆成两轮；优先用 `ask_user` 工具，环境没有该工具时在回复里列选项问一次）：
-
-```yaml
-question: "主页已上线：<url>。要不要把地址回填进项目？"
-options:
-  - 两项都做：README 挂链接 + 仓库 Website 字段（推荐）
-  - 只在 README 挂链接
-  - 只设仓库 Website 字段
-  - 都不做
-```
-
-推荐"两项都做"的理由要说给用户听：README 链接给读文档的人，Website 字段给逛仓库的人，覆盖的是两种场景，而各自都只改一行 / 一个字段。
-
-**回填 A — README 挂链接**：
-
-- 目标文件：主 `README.md`（多语言仓库用主 README；用户指定了别的文件就按用户的）
-- 仓库没有 README → 跳过这一项，报告"仓库没有 README，写 README 是 readme-craft 的活"
-- 插入位置（按顺序找，命中即用）：
-  1. 标题（H1）正下方的**徽章行**（连续含 `img.shields.io` / `badge` / `<img` 的行）→ 追加到徽章行末尾
-  2. 否则插到 H1 正下方（空一行 + 链接行）
-  3. 没有 H1 → 插到文件最开头
-- 插入内容：
-  - 有徽章行 → 追加同风格 shields 徽章：`<a href="<url>"><img src="https://img.shields.io/badge/Homepage-online-<color>?style=flat-square" alt="Homepage"></a>`（`<color>` 换成 shields 支持的颜色名，如 `brightgreen`；徽章文案用英文：shields 路径对非 ASCII 不稳，中文 README 里混一枚英文徽章是常态）
-  - 无徽章行 → 插一行 Markdown 链接，文案跟随 README 主语言：中文 `[在线主页](<url>)`，英文 `[Homepage](<url>)`
-- **幂等**：插入时在该行末尾加一个不可见的 HTML 注释 `<!-- homepage-craft:homepage -->`。重跑时先搜这个标记——命中就**原地替换那一行的地址**，绝不追加第二行；没有标记但正文里已经出现同一个 URL，同样算已加过，不重复插
-- 提交：README 改动**单独一次 commit**（只 add 这一个 README 文件，绝不 `git add -A`），说明跟随仓库风格（如 `docs: link project homepage in README`），随后 push 当前分支；push 被拒就停下报告，改动原样留在工作区
-
-**回填 B — 仓库 Website 字段**：
-
-- 前置：gh 已登录、remote 是 GitHub（Step 7 已检测；gh 不可用就只给网页路径）
-- 先读现值：`gh api repos/<user>/<repo> --jq .homepage`
-  - 空 → 直接设
-  - 与目标地址相同 → 不用动，报告"已经是这个地址"
-  - **已有别的值 → 停下问用户**：这字段可能本来就指着应用自己的域名（和 Pages 无关），覆盖会顶掉用户已有的入口，不能替他决定
-- 设值：`gh repo edit <user>/<repo> --homepage "<url>"`
-- 回读验证：`gh api repos/<user>/<repo> --jq .homepage` 应等于目标地址
-- gh 不可用 → 给网页路径：**仓库主页右侧 About 区的齿轮图标 → Edit repository details → Website 字段 → Save changes**（这个字段不在 Settings 页里，找错地方的人不少）
-- 权限不足（403）→ 报告需要仓库写权限，让用户自己改
-
-**报告**：两项分别写清做了什么、或为什么跳过；README 那一项额外说明插入位置与形态。
+核心规则：
+- **拿准地址**：用 Step 7 的 Pages `html_url`（用户自己部署的用用户地址）；拿不到或远程模式 → 跳过并说明
+- **一次问完四项**：两项都做（推荐，理由说给用户听）/ 只 README 挂链接 / 只设 Website / 都不做
+- **回填 A（README）**：优先插 H1 下徽章行末尾，否则 H1 下方；行末带 `<!-- homepage-craft:homepage -->` 不可见标记，重跑原地替换不插第二行；单独一次 commit 只 add 该 README 文件，push 被拒停下报告
+- **回填 B（仓库 Website）**：先 `gh api` 读现值——空就设、相同不动、**已有别的值停下问用户绝不覆盖**；设完回读验证相等；gh 不可用时给 About 区齿轮 → Website 的网页路径（不在 Settings 页）
 
 ---
 
 ## Output contract
 
+- 写入已有主页前先过 Step 6 防覆盖守卫：检出数据锚点或构建脚本托管时停止整页重写、询问用户做增量或确认废弃流水线
 - 单文件 `docs/index.html`（远程模式为 `<repo>-homepage/index.html`），HTML 本体 ≤ 200KB，超出需在报告说明原因
 - file:// 双击可开，推上 GitHub Pages（/docs 源）即发布完成态，无需任何构建
 - OG / Twitter meta、favicon、JSON-LD 齐全；分享出去有社交预览卡片
@@ -341,77 +225,20 @@ options:
 | 一张截图都没有 | 纯 CSS/SVG 构成 hero 视觉，绝不放 stock 图或占位图 |
 | README 引用的图片文件实际不存在 | 该图不上页面；报告里列出失效引用 |
 | `docs/` 被文档框架占用 | 写 `homepage/index.html`，报告说明发布方式改为对应框架或根目录 |
-| 已有 `docs/index.html` | 备份后覆盖（时间戳规则同 Step 6），明确告知用户 |
+| 已有 `docs/index.html` | 先过 Step 6 防覆盖守卫：命中数据锚点 / 构建脚本托管时停止整页覆盖、询问增量改或确认废弃；普通主页备份到 `.homepage-backup/` 后覆盖（时间戳规则同 Step 6） |
 | companion skill 命中但加载 / 执行失败 | 降级内置基线，报告说明，不追问不阻塞 |
 | 远程模式 raw README 拉取失败 | 依次试 main / master 分支；都失败请用户粘贴 README |
 | GitHub API 限流（未认证 60 次/时） | 跳过 stars 等动态数字，页面只放静态可得内容 |
 | 用户要"多页官网 / Next.js 版主页" | 超出本 skill 边界：说明单文件定位，建议直接用 frontend-design 做通用前端开发 |
 | 页面 HTML 超 200KB | 先查是否误把大图 base64 内联——图片改为文件引用；仍超则精简章节并说明 |
-| 同意部署但 `gh` 未安装 / 未登录 | 降级为"只 commit + push"，附网页开启 Pages 的步骤，提示 `gh auth login` 可解锁全自动 |
-| push 被拒（落后远端 / 分支保护） | 停下报告原因，不 force push、不自动 pull rebase，由用户处理 |
-| 仓库已有 Pages 且源不同 | 询问后再决定，绝不静默切换（会顶掉现有站点）；A/B 策略互切同此处理 |
-| 策略 B 的远端 gh-pages 检测失败（网络 / 权限等，并非明确不存在） | 停下报告，不把检测失败当作远端无分支，也不擅自新建孤立分支 |
-| 策略 B 下 worktree 创建失败（磁盘 / 权限） | 停下报告失败原因并询问用户如何处理；不得静默回退策略 A |
-| 策略 B 下 gh-pages 已存在且落后远端、push 被拒 | 停下报告，不 force push；提示用户先同步该分支 |
-| remote 不是 GitHub（GitLab / 自建） | 跳过自动部署，给对应平台的 Pages 手动指引 |
-| 产物不在 `docs/`（框架占用 / 远程模式） | 自动部署不适用，报告说明手动发布方式 |
-| 工作区有用户未提交的其他改动 | 只 add 本次生成文件，绝不 `git add -A` / `git add .`；改动原样留在工作区 |
-| Pages 构建超时（> 2 分钟） | 先给 URL 注明"构建中"，不反复重试刷 API |
-| 拿不到公开地址（没部署且用户没给地址） | 跳过 Step 8，报告"没有可回填的地址" |
-| 仓库没有 README | 跳过 README 回填，Website 字段照做 |
-| README 里已经有同一地址 | 不重复插入，报告"已存在" |
-| 仓库 Website 字段已有别的地址 | 停下问用户，不覆盖（那多半是用户自己应用的域名） |
-| gh 不可用 / 权限不足（403） | 回填 B 降级为网页操作路径，只做 README 回填 |
+| 部署（Step 7）相关异常 | 查 `references/deploy.md`「部署相关 Failure handling」表（gh 降级、push 被拒、Pages 源不同、策略 B 远端检测/worktree/push 失败、Pages 超时等），绝不 force push / 静默改策略 |
+| 回填（Step 8）相关异常 | 查 `references/backfill.md`「回填相关 Failure handling」表（拿不到地址、无 README、已有同地址、Website 已有别的值、gh 不可用/403） |
 
 ---
 
 ## Examples
 
-**输入**：本地 Node 库，README 英文、有 3 张截图，环境装了 frontend-design 和 ui-ux-pro-max
-
-**操作**：扫描 manifest + README + git → 内容清单（英文）→ ui-ux-pro-max 出设计系统（如：Glassmorphism + 蓝紫配色 + Inter/Space Grotesk）→ 加载 frontend-design 后写单文件页面 → 浏览器截图自检 → 写 `docs/index.html`，拷 3 张截图进 `docs/assets/`
-
-**输出**：`docs/index.html`（约 40KB）+ `docs/assets/`（3 张图）；报告注明美感来源两个 companion skill；附 GitHub Pages 开启步骤
-
-**输入**：用户给 `https://github.com/foo/bar`，本地没有代码，环境无任何设计 skill
-
-**操作**：远程模式拉 README + API → 基线按项目类型选方向（CLI 工具 → 暗色科技风）→ 图片用 raw URL → 写 `bar-homepage/index.html` → 无浏览器工具，走清单自检
-
-**输出**：`bar-homepage/index.html` 单文件；报告说明可整体拷入目标仓库 `docs/` 发布，美感来源为内置基线方向 A
-
-**输入**：Python 教程仓库，README 中文，用户说"要极简白底的感觉"
-
-**操作**：用户风格偏好直接映射基线方向 B（清爽编辑风）→ 中文页面 → 章节从简（hero + 学习内容 + 快速开始 + 链接）
-
-**输出**：`docs/index.html` 中文极简页；报告注明"用户指定风格，基线方向 B"
-
-**输入**：主页生成后用户选择"自动部署"；remote 是 GitHub，`gh` 已登录，仓库没开过 Pages
-
-**操作**：`git add docs/index.html docs/assets/`（逐个列出，不带工作区其他改动）→ commit（`docs: add project homepage`，风格随仓库）→ push 当前分支 → `gh api` GET pages 得 404 → POST 开启（当前分支 + /docs）→ 轮询构建至 built
-
-**输出**：报告 `https://<user>.github.io/<repo>/` 已上线 + commit hash + 构建状态
-
-**输入**：主页生成后用户选择"自动部署"，但仓库已有一个从 gh-pages 分支发布的 Jekyll 站
-
-**操作**：commit + push 照常 → GET pages 发现源是 `gh-pages` + `/` → **停下询问**是否切换（切换会顶掉现有站点）→ 用户说"别动" → 只报告 push 完成，Pages 保持原样
-
-**输出**：新主页已在仓库 `docs/` 里（随 push 上远端），现有站点不受影响；报告说明原委
-
-**输入**：用户选择自动部署，并在询问 2 里选"独立 gh-pages 分支"，理由是要保持 main 只放源码
-
-**操作**：`git ls-remote --exit-code --heads origin gh-pages` 检测远端 → 远端不存在且本地无同名分支时，`git worktree add --detach .pages-tmp HEAD` → worktree 内 `switch --orphan gh-pages` → 拷贝 `docs/index.html` 为分支根 `index.html` → 只 add 该文件 → commit + push origin gh-pages → `worktree remove --force` → gh api 开启 Pages（gh-pages + /）→ 轮询构建。若远端已有 gh-pages，则先 fetch 再检出现有分支，不建孤立分支
-
-**输出**：站点源为 gh-pages 分支；main 未新增任何页面文件，本地 `docs/index.html` 保留为预览副本（报告注明）；公开 URL 照常给出
-
-**输入**：用户选择策略 B，但临时 worktree 因磁盘或权限问题创建失败
-
-**操作**：停下报告失败原因并询问用户如何处理，不静默改成策略 A
-
-**输入**：主页部署完成，Pages 返回 `html_url` = `https://www.uwakeme.top/foo/`（账号级自定义域名，不是 `<user>.github.io`）；用户在回填询问里选了"两项都做"
-
-**操作**：地址取自 Pages API 的 `html_url`，不自己拼 → README 主文件 H1 下方有 shields 徽章行 → 行末追加一枚 Homepage 徽章并带 `<!-- homepage-craft:homepage -->` 标记 → 只 add 这一个 README 文件提交（`docs: link project homepage in README`）并 push → 读 `gh api repos/<user>/<repo> --jq .homepage` 得到空值 → `gh repo edit <user>/<repo> --homepage "<url>"` → 回读验证相等
-
-**输出**：报告两项都完成；README 的插入位置是 H1 下方徽章行末尾，仓库 Website 字段回读等于目标地址
+三个页面生成示例（companion 编排、远程模式、指定极简风格）见 `references/page-anatomy.md` 末尾「附：三个生成示例」；部署、策略 B worktree 隔离、Pages 源冲突、worktree 失败与地址回填示例见 `references/deploy.md` 与 `references/backfill.md` 末尾。
 
 ---
 

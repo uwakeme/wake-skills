@@ -12,11 +12,11 @@
 
 ## 当前 skill
 
-### [readme-craft](./readme-craft) `v0.3.1`
+### [readme-craft](./readme-craft) `v0.4.0`
 
 生成标准化、GFM 规范、人性化措辞的 README.md。可以读项目根目录的 `AGENTS.md` / `CLAUDE.md` 作为补充上下文。默认依据项目自动生成一张顶部 banner（手写 SVG 永远可行；环境里有生图工具时也可走位图路径）并嵌入 README。需要多语言时，主 README 之外再按 BCP-47 生成 `README.<lang>.md`（标题 key、徽章 URL 等按翻译规则保留）。
 
-覆盖 5 种项目类型：library / CLI / web-app / API / tutorial；带 6 份 reference（`templates.md` 写模板、`gfm-syntax.md` 管语法、`humanizer-rules.md` 防 AI 味、`banner.md` 管 banner 生成、`screenshots.md` 管界面截图拍摄、`i18n.md` 管多语言翻译）。
+覆盖 5 种项目类型：library / CLI / web-app / API / tutorial；带 8 份 reference（`templates.md` 写模板、`gfm-syntax.md` 管语法、`humanizer-rules.md` 防 AI 味、`banner.md` 管 banner 生成、`screenshots.md` 管界面截图拍摄、`i18n.md` 管多语言翻译与选语言流程、`section-details.md` 写 back-to-top/Alerts/version 徽章细节、`edge-cases.md` 放失败处理表与示例），SKILL.md 主文件保持精简、按步骤回查。
 
 web-app / tutorial 类项目还会自动驱动浏览器拍下界面的真实截图：自己拉起 dev server、渲染页面、出多张候选交你挑，选中的落进 `assets/screenshots/` 并嵌入 README 的 Screenshots 章节。拍不到就跳过，不影响 README 其余部分。
 
@@ -40,15 +40,15 @@ web-app / tutorial 类项目还会自动驱动浏览器拍下界面的真实截�
 
 触发词：`生成 CHANGELOG`、`写 changelog`、`更新更新日志`、`这个版本改了啥`、`整理 release notes`、`提交前更新 CHANGELOG`、`这次提交也维护 CHANGELOG`。
 
-### [homepage-craft](./homepage-craft) `v0.3.1`
+### [homepage-craft](./homepage-craft) `v0.4.0`
 
-为开源项目生成优美的主页：扫描仓库（manifest、README、截图、git 元信息），产出单文件 HTML landing page（默认 `docs/index.html`，推上 GitHub Pages 即发布）。内容 100% 来自仓库真实素材，不编造数字和占位图。核心特性是**编排已安装的设计类 skill**——探测到 `ui-ux-pro-max` 就用它出设计系统、`frontend-design` / `superdesign` 管实现美感，一个都没装时退回内置设计基线（三风格方向 + 反 AI-slop 清单）。生成后可经用户确认**自动部署到 GitHub Pages**（commit + push + `gh` 开启 Pages；gh 不可用时降级为只推代码并给出手动开启步骤）；**发布策略由用户决定**：随 main 分支 + `/docs` 同提交同步，或把发布拷贝隔离到独立 `gh-pages` 分支（git worktree 操作，不碰工作区）。上线之后还能**把地址回填进项目**：README 挂一行链接，仓库 Website 字段填上主页地址，两项分开让用户自己勾选。README 那行带一个不可见标记，以后重跑是原地改地址，不会再插第二行。带 2 份 reference：`page-anatomy.md` 管章节结构与自检、`design-baseline.md` 管兜底美学。
+为开源项目生成优美的主页：扫描仓库（manifest、README、截图、git 元信息），产出单文件 HTML landing page（默认 `docs/index.html`，推上 GitHub Pages 即发布）。内容 100% 来自仓库真实素材，不编造数字和占位图。核心特性是**编排已安装的设计类 skill**——探测到 `ui-ux-pro-max` 就用它出设计系统、`frontend-design` / `superdesign` 管实现美感，一个都没装时退回内置设计基线（三风格方向 + 反 AI-slop 清单）。生成后可经用户确认**自动部署到 GitHub Pages**（commit + push + `gh` 开启 Pages；gh 不可用时降级为只推代码并给出手动开启步骤）；**发布策略由用户决定**：随 main 分支 + `/docs` 同提交同步，或把发布拷贝隔离到独立 `gh-pages` 分支（git worktree 操作，不碰工作区）。上线之后还能**把地址回填进项目**：README 挂一行链接，仓库 Website 字段填上主页地址，两项分开让用户自己勾选。README 那行带一个不可见标记，以后重跑是原地改地址，不会再插第二行。带 4 份 reference：`page-anatomy.md` 管章节结构、自检与生成示例、`design-baseline.md` 管兜底美学、`deploy.md` 放 Pages 部署与 worktree 脚本、`backfill.md` 放回填细则。遇到已有构建脚本托管的主页会先停下问用户，不整页覆盖。
 
 触发词：`给项目生成主页`、`做一个 landing page`、`生成项目官网`、`GitHub Pages 首页`、`project homepage`、`把 README 变成网页`、`开源项目展示页`、`给我的库做个介绍页`、`把主页部署上线`、`主页地址加到 README`、`设置仓库 Website`。
 
-### [review-brief](./review-brief) `v0.2.3`
+### [review-brief](./review-brief) `v0.3.0`
 
-改完代码要交给另一个 agent 复查时，用它把这次工作沉淀成一份自包含的审查简报：长任务会先回查会话最早的原始消息再总结需求（压缩摘要只当索引，不冒充用户原话），原始需求与验收标准（用户原话逐字引用，agent 推断的内容单独标注）、bug / 问题的现象、复现、根因与修复思路、本次变更范围（未提交变更或确认过的提交区间，附审查方可以直接执行的 diff 命令与实现方自测记录）、按需求符合性 / 潜在 bug / 影响面三个维度拟好的具体审查要点。文档开头写明审查路线、审查前状态核对方法和输出要求，拿到文件的 agent 不需要任何对话上下文就能开始审；审查方不在同一工作区时，可另存 patch 一起交接。生成后的回复里会附一段填好实际路径与范围的审查 prompt，复制给审查 agent 即可。
+改完代码要交给另一个 agent 复查时，用它把这次工作沉淀成一份自包含的审查简报：长任务会先回查会话最早的原始消息再总结需求（压缩摘要只当索引，不冒充用户原话），原始需求与验收标准（用户原话逐字引用，agent 推断的内容单独标注）、bug / 问题的现象、复现、根因与修复思路、本次变更范围（未提交变更或确认过的提交区间，附审查方可以直接执行的 diff 命令与实现方自测记录）、按需求符合性 / 潜在 bug / 影响面三个维度拟好的具体审查要点。文档开头写明审查路线、审查前状态核对方法和输出要求，拿到文件的 agent 不需要任何对话上下文就能开始审；审查方不在同一工作区时，可另存 patch 一起交接。生成后的回复里会附一段填好实际路径与范围的审查 prompt，复制给审查 agent 即可。完整简报模板、prompt 与示例在 `references/brief-template.md`，git 范围细则、patch 边界与失败处理表在 `references/scope-and-patch.md`，主文件只留流程骨架与核心规则。
 
 触发词：`生成审查简报`、`总结本次修改`、`交接给另一个 agent 审查`、`审查交接`、`改完了整理给审查`、`交给另一个 AI 复查`、`写一份 review brief`、`review brief`、`这个改动帮我出一份复查清单`。
 

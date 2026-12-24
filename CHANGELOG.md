@@ -4,8 +4,11 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Changed
 
+- **readme-craft 0.4.0 / homepage-craft 0.4.0 / review-brief 0.3.0**：主 SKILL.md 瘦身并明确 references 按需必读时机——readme-craft（约 28 KB → 19.5 KB）把语言选择流程并入 `i18n.md`、back-to-top/Alerts/version 徽章细节拆到新增 `section-details.md`、失败处理表与示例拆到 `edge-cases.md`；homepage-craft（约 33 KB → 22 KB）把 Step 7 部署与 worktree 脚本拆到 `deploy.md`、Step 8 地址回填细则拆到 `backfill.md`；review-brief（约 30 KB → 12 KB）把完整简报模板、审查 prompt 与示例拆到 `brief-template.md`，git 圈范围细则与失败处理表拆到 `scope-and-patch.md`。三个 skill 的 frontmatter 触发词与原规则全部保留，同步补 README reference 清单
 - 主页技能货架与首屏视觉重构：卡片改深色圆角卡 + 右侧 chevron 与「详情 / 收起」展开提示；筛选按钮改为中文标签带计数（`全部 6` / `设计 2` 等，未知分类回退原名）并加大触点与移动端安装区折行；砍去多余的 JetBrains Mono 600 内联字重，Zilla Slab 用于首屏大号英文品牌标题 `Wake-Skills` 与 banner 统一衬线签名，主页 HTML 从约 107.5 KB 降到约 89 KB；补 `og:image` 大图分享卡（`docs/assets/og-cover.png`，1200×630，不含易过期的版本/数量静态文字）与 `twitter:card=summary_large_image`
 - **homepage-craft 0.3.0**：新增 Step 8「回填主页地址」——部署上线后可选把公开地址回填进项目：① README 挂一行链接（位置优先挂在 H1 下方的徽章行，带 `<!-- homepage-craft:homepage -->` 不可见标记，重跑原地更新不重复插）；② 设置仓库 Website 字段（`gh repo edit --homepage`，写完回读校验）。两项分开让用户勾选，仓库 Website 字段已有别的地址时停下问用户而不是覆盖；公开地址改以 Pages API 的 `html_url` 为准——账号级或仓库级自定义域名下拼 `https://<user>.github.io/<repo>/` 是打不开的
 - **homepage-craft 0.3.1**：部署到独立 `gh-pages` 分支前先检测远端分支，区分远端错误与分支不存在；worktree 失败时停止询问，不再静默改走 `/docs` 策略；修正主页徽章格式，并补上 `~/.mavis/skills/` companion skill 探测路径
@@ -23,6 +26,7 @@
 
 ### Fixed
 
+- **homepage-craft Step 6 新增防覆盖守卫**：写入已存在的 `docs/index.html` 前先检查数据注入锚点（`auto:data:begin`、`auto:meta`、`skill-data` 等）或构建脚本托管信号，命中时停止整页重写覆盖并询问用户做局部增量修改或确认废弃流水线，避免覆盖数据驱动主页后破坏锚点与漂移检查
 - 修复 README 与仓库元信息不一致：`changelog-craft` 段落改为如实描述「展示草稿取得确认、明确授权才随提交，裸『提交 / commit』不触发」；新 skill 开发步骤补上 marketplace 登记与 `npm run build` / `npm run lint`；README 挂在线主页链接（带 `<!-- homepage-craft:homepage -->` 幂等标记）；GitHub 仓库 Website 字段从 `http://` 改为 `https://` 并更新正式仓库描述；`.gitignore` 补本地验证与交接临时目录并补文件末尾换行
 - `assets/banner.svg` 底部两行小字对比度不足（`#58657a` 13px 实测约 2.96:1、`#6f7c8f` 约 4.12:1）：统一提亮到 `#9aa7b8`，两条斜向光带峰值透明度 `.17`/`.14` 降到 `.12`/`.10`，叠加光带最坏位置对比度仍 ≥ 5.8:1
 - 修复主页深链三处问题：① 跳转改滚整行到顶部（`block: 'start'` + `instant`），不再把详情正文滚到视口中央、把技能标题挤出屏幕；② 展开改用 `history.pushState`（收起用 `replaceState`），并合并去重 `popstate`/`hashchange`，浏览器前进后退现在能真正逐个恢复展开态（后退到空 hash 收起对应项）；③ 切分类滤掉深链项时同步清掉 hash 与展开缓存，切回「全部」不再复活旧详情，仍可见项的展开状态跨筛选保留
@@ -118,7 +122,8 @@
 
 - 按安全评估结果修复 readme-craft 与 article-valuator 两个技能的安全漏洞、逻辑矛盾与文档渲染损坏问题（[0e971a4]）
 
-[Unreleased]: https://github.com/uwakeme/wake-skills/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/uwakeme/wake-skills/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/uwakeme/wake-skills/releases/tag/v0.4.0
 [0.3.0]: https://github.com/uwakeme/wake-skills/releases/tag/v0.3.0
 [0.2.0]: https://github.com/uwakeme/wake-skills/releases/tag/v0.2.0
 [a250c5b]: https://github.com/uwakeme/wake-skills/commit/a250c5b

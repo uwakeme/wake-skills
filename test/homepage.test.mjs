@@ -42,7 +42,8 @@ test('不再有 homepage-craft v0.1.0 这类漂移数字', () => {
 test('详情面板样式与渲染函数存在', () => {
   assert.ok(html.includes('.skill-detail'));
   assert.ok(html.includes('.skill-detail[hidden] { display: none !important; }'));
-  assert.ok(html.includes('.skill-detail dl { display: grid; gap: 16px; min-width: 0; }'));
+  assert.ok(html.includes('.skill-detail dl { display: grid; gap: 16px; min-width: 0; margin: 0; }'));
+  assert.ok(html.includes('.ref-list a {'), 'references 胶囊样式应定义且被渲染使用');
   assert.ok(html.includes('renderDetail'));
   assert.ok(html.includes('__renderSkills'));
 });
@@ -135,11 +136,13 @@ function createNode(tag) {
     attrs: {},
     children: [],
     handlers: {},
+    scrollCalls: [],
     _text: '',
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return this.attrs[k]; },
     addEventListener(type, fn) { (this.handlers[type] = this.handlers[type] || []).push(fn); },
     appendChild(child) { this.children.push(child); return child; },
+    scrollIntoView(opts) { this.scrollCalls.push(opts || null); },
     remove() {},
     select() {},
   };
@@ -152,6 +155,10 @@ function createNode(tag) {
   node.querySelector = (sel) => findByTag(node, sel);
   return node;
 }
+
+/** 手风琴行：item.children[0] 是包 button 的 h3，item.children[1] 是 detail。 */
+function toggleOf(item) { return findByTag(item, 'button'); }
+function detailOf(item) { return item.children[1]; }
 
 function findByTag(node, sel) {
   const want = sel.toUpperCase();
@@ -167,10 +174,10 @@ function allText(node) {
   return node._text + node.children.map(allText).join('');
 }
 
-/** 抠出 index.html 里的渲染段，在 Node 里用桩件执行。 */
+/** 抠出 index.html 里的渲染段，在 Node 里用桩件执行（含模拟 history 栈与 popstate/hashchange 顺序）。 */
 function loadRenderer({
   protocol = 'http:', hash = '', fetchImpl, inlineData = null,
-  readyState = 'complete', exposeInline = true,
+  readyState = 'complete', exposeInline = true, copyTextImpl = null,
 } = {}) {
   const start = html.indexOf(MARK);
   assert.ok(start > -1, `index.html 缺少渲染段标记 ${MARK}`);
@@ -186,7 +193,6 @@ function loadRenderer({
     'action-status': createNode('p'),
     'skill-load-error': errorBox,
   };
-  // inlineData 默认取主页里真实内联的那份 JSON（构建期注入）。
   const inlineNode = createNode('script');
   if (inlineData === null) {
     const real = /<script type="application\/json" id="skill-data">([\s\S]*?)<\/script>/.exec(html);
@@ -207,22 +213,68 @@ function loadRenderer({
     createElement: createNode,
     createTextNode: (t) => { const n = createNode('#text'); n._text = String(t); return n; },
   };
+  let currentHash = hash || '';
+  const stack = [currentHash];
+  let stackIndex = 0;
+  const urlToHash = (url) => {
+    const u = String(url);
+    if (u.startsWith('#')) return u;
+    const idx = u.indexOf('#');
+    return idx === -1 ? '' : u.slice(idx);
+  };
+  const fireWin = (type) => { for (const fn of win._handlers[type] || []) fn({ type }); };
   const win = {
     isSecureContext: true,
-    history: { replaceState() {} },
+    history: {
+      get length() { return stack.length; },
+      pushState(_s, _t, url) {
+        stack.splice(stackIndex + 1);
+        stack.push(String(url));
+        stackIndex = stack.length - 1;
+        currentHash = urlToHash(url);
+      },
+      replaceState(_s, _t, url) {
+        stack[stackIndex] = String(url);
+        currentHash = urlToHash(url);
+      },
+      back() {
+        if (stackIndex <= 0) return;
+        const prevHash = currentHash;
+        stackIndex -= 1;
+        currentHash = urlToHash(stack[stackIndex]);
+        fireWin('popstate');
+        if (currentHash !== prevHash) fireWin('hashchange');
+      },
+      forward() {
+        if (stackIndex >= stack.length - 1) return;
+        const prevHash = currentHash;
+        stackIndex += 1;
+        currentHash = urlToHash(stack[stackIndex]);
+        fireWin('popstate');
+        if (currentHash !== prevHash) fireWin('hashchange');
+      },
+    },
     _handlers: {},
     addEventListener(type, fn) { (win._handlers[type] = win._handlers[type] || []).push(fn); },
   };
-  const loc = { protocol, hash, pathname: '/index.html', search: '' };
+  const loc = {
+    protocol, pathname: '/index.html', search: '', href: protocol + '//example.test/index.html' + (hash || ''),
+  };
+  Object.defineProperty(loc, 'hash', {
+    get: () => currentHash,
+    set: (v) => { currentHash = v && !String(v).startsWith('#') ? '#' + v : (v || ''); },
+  });
+  const copyCalls = [];
+  const copyStub = copyTextImpl || ((text, btn) => { copyCalls.push({ text, btn }); });
   const fetchStub = fetchImpl || (() => Promise.reject(new Error('fetch 未注入')));
   const render = new Function(
-    'document', 'window', 'location', 'navigator', 'fetch', 'setTimeout', 'console',
+    'document', 'window', 'location', 'navigator', 'fetch', 'setTimeout', 'console', 'copyText',
     `${source}\nreturn window.__renderSkills;`,
-  )(doc, win, loc, { clipboard: null }, fetchStub, () => {}, { error: () => {} });
+  )(doc, win, loc, { clipboard: null }, fetchStub, () => {}, { error: () => {} }, copyStub);
   function fireDomReady() {
     for (const fn of doc._handlers.DOMContentLoaded || []) fn();
   }
-  return { render, nodes, doc, win, loc, fireDomReady };
+  return { render, nodes, doc, win, loc, fireDomReady, copyCalls, fireWin, stack: () => stack.slice(), stackIndex: () => stackIndex };
 }
 
 test('file:// 下靠内联数据渲染，不发请求、不显示错误提示', () => {
@@ -314,7 +366,7 @@ test('triggerSource=readme 回落来的触发词照常渲染', () => {
   assert.ok(allText(nodes['skill-list']).includes('来自 README 的词'));
 });
 
-test('详情里相邻 references / 触发词之间有空格分隔，不连成一串', () => {
+test('详情里相邻 references / 触发词之间有空格分隔，且不输出裸 Markdown 反引号', () => {
   const payload = {
     count: 1,
     categories: ['design'],
@@ -327,9 +379,15 @@ test('详情里相邻 references / 触发词之间有空格分隔，不连成一
   };
   const { render, nodes } = loadRenderer();
   render(payload);
-  const text = allText(nodes['skill-list']);
+  const item = nodes['skill-list'].children[0];
+  const text = allText(detailOf(item));
   assert.ok(text.includes('a.md b.md'), 'references 之间应有空格分隔');
-  assert.ok(text.includes('`甲` `乙`'), '触发词之间应有空格分隔');
+  assert.ok(text.includes('甲 乙'), '触发词之间应有空格分隔');
+  assert.equal(text.includes('`'), false, '网页正文不应出现字面 Markdown 反引号');
+  // references 链接所在 dd 必须挂 ref-list class，胶囊样式才生效
+  const ddList = [];
+  (function walk(n) { if (n.tagName === 'DD') ddList.push(n); n.children.forEach(walk); })(detailOf(item));
+  assert.ok(ddList.some((dd) => dd.className === 'ref-list'), 'references 的 dd 应带 ref-list class');
 });
 
 test('带残缺引号的 antiTriggers 按纯文本渲染，不会打断 DOM', () => {
@@ -404,19 +462,19 @@ test('深链：location.hash 命中 skill 时自动展开详情并标记 aria-ex
   const { render, nodes } = loadRenderer({ hash: '#readme-craft' });
   render(data);
   const items = nodes['skill-list'].children;
-  const target = items.find((it) => (it.children[0].getAttribute('aria-label') || '').startsWith('readme-craft'));
+  const target = items.find((it) => toggleOf(it).getAttribute('data-name') === 'readme-craft');
   assert.ok(target, '应找到 readme-craft 行');
-  assert.equal(target.children[1].hidden, false, '深链命中的详情应展开');
-  assert.equal(target.children[0].getAttribute('aria-expanded'), 'true');
-  const other = items.find((it) => !(it.children[0].getAttribute('aria-label') || '').startsWith('readme-craft'));
-  assert.equal(other.children[1].hidden, true, '未命中的详情保持收起');
+  assert.equal(detailOf(target).hidden, false, '深链命中的详情应展开');
+  assert.equal(toggleOf(target).getAttribute('aria-expanded'), 'true');
+  const other = items.find((it) => toggleOf(it).getAttribute('data-name') !== 'readme-craft');
+  assert.equal(detailOf(other).hidden, true, '未命中的详情保持收起');
 });
 
 test('畸形 hash 不抛 URIError，列表仍正常渲染', () => {
   const { render, nodes } = loadRenderer({ hash: '#%' });
   assert.doesNotThrow(() => render(data));
   assert.equal(nodes['skill-list'].children.length, data.skills.length);
-  assert.ok(nodes['skill-list'].children.every((item) => item.children[1].hidden));
+  assert.ok(nodes['skill-list'].children.every((item) => detailOf(item).hidden));
 });
 
 test('skill 名与 Object 原型键重名时仍能正常渲染和展开', () => {
@@ -428,7 +486,7 @@ test('skill 名与 Object 原型键重名时仍能正常渲染和展开', () => 
   };
   const { render, nodes } = loadRenderer();
   assert.doesNotThrow(() => render(custom));
-  const toggle = nodes['skill-list'].children[0].children[0];
+  const toggle = toggleOf(nodes['skill-list'].children[0]);
   assert.doesNotThrow(() => toggle.handlers.click[0]());
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
 });
@@ -448,29 +506,52 @@ test('外部技能数据缺 skills 数组时明确报错', () => {
   assert.throws(() => render({ count: 0, categories: [] }), /skills/);
 });
 
-test('展开与收起同步无障碍名称和状态', () => {
+test('手风琴无障碍：h3 包 button、aria-labelledby 指向技能名、不用 aria-label 覆盖描述', () => {
   const { render, nodes } = loadRenderer();
   render(data);
-  const toggle = nodes['skill-list'].children[0].children[0];
-  assert.ok(toggle.getAttribute('aria-label').endsWith('展开详情'));
+  const item = nodes['skill-list'].children[0];
+  assert.equal(item.children[0].tagName, 'H3', 'button 外层应由 h3 包裹');
+  const toggle = toggleOf(item);
+  const detail = detailOf(item);
+  assert.equal(toggle.getAttribute('aria-label'), undefined, '不要用 aria-label 覆盖按钮内容');
+  const labelledBy = toggle.getAttribute('aria-labelledby');
+  assert.ok(labelledBy, '应有 aria-labelledby');
+  const nameNodes = [];
+  (function walk(n) { if (n.id === labelledBy) nameNodes.push(n); n.children.forEach(walk); })(toggle);
+  assert.equal(nameNodes.length, 1, 'aria-labelledby 应指向按钮内唯一的技能名节点');
+  assert.equal(nameNodes[0].textContent, data.skills[0].name);
+  assert.equal(toggle.getAttribute('aria-controls'), detail.id);
+
+  const stateLabel = () => {
+    const found = [];
+    (function walk(n) { if (n.className === 'toggle-label') found.push(n.textContent); n.children.forEach(walk); })(toggle);
+    return found[0];
+  };
+  assert.equal(detail.hidden, true);
+  assert.equal(stateLabel(), '详情');
   toggle.handlers.click[0]();
-  assert.ok(toggle.getAttribute('aria-label').endsWith('收起详情'));
+  assert.equal(detail.hidden, false);
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(stateLabel(), '收起');
   toggle.handlers.click[0]();
-  assert.ok(toggle.getAttribute('aria-label').endsWith('展开详情'));
+  assert.equal(detail.hidden, true);
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(stateLabel(), '详情');
 });
 
-test('深链：展开详情把 skill 名写进 hash，收起时清除', () => {
+test('深链：展开用 pushState 写 hash（产生历史记录），收起用 replaceState 清 hash', () => {
   const { render, nodes, loc, win } = loadRenderer();
-  win.history.replaceState = (a, b, url) => { loc.hash = url.startsWith('#') ? url : ''; };
   render(data);
   const target = nodes['skill-list'].children.find(
-    (it) => (it.children[0].getAttribute('aria-label') || '').startsWith('readme-craft'));
-  target.children[0].handlers.click[0](); // 展开
+    (it) => toggleOf(it).getAttribute('data-name') === 'readme-craft');
+  const t = toggleOf(target);
+  const lenBefore = win.history.length;
+  t.handlers.click[0](); // 展开
   assert.equal(loc.hash, '#readme-craft', '展开应写入 hash');
-  target.children[0].handlers.click[0](); // 收起
+  assert.equal(win.history.length, lenBefore + 1, '展开应 push 新历史项');
+  t.handlers.click[0](); // 收起
   assert.equal(loc.hash, '', '收起应清除 hash');
+  assert.equal(win.history.length, lenBefore + 1, '收起不应再额外压栈');
 });
 
 test('渲染段不使用 innerHTML / document.write', () => {
@@ -497,7 +578,8 @@ test('skill-toggle 按钮里不嵌套块级元素（button 只允许短语内容
   render(data);
   assert.ok(nodes['skill-list'].children.length > 0, '列表应有内容');
   for (const item of nodes['skill-list'].children) {
-    const toggle = item.children[0];
+    assert.equal(item.children[0].tagName, 'H3', '按钮应由 h3 包裹');
+    const toggle = toggleOf(item);
     assert.equal(toggle.tagName, 'BUTTON');
     const bad = collect(toggle).filter((t) => BLOCK.has(t));
     assert.deepEqual(bad, [], '按钮里出现块级元素：' + bad.join(','));
@@ -511,4 +593,163 @@ test('根元素声明 color-scheme: dark，原生滚动条与控件跟随深色'
 test('主脚本在 reveal 初始化前失败时，.reveal 有定时兜底，不会整页空白', () => {
   assert.ok(/window\.__revealFailsafe\s*=\s*setTimeout/.test(html), 'head 应有 reveal 兜底定时器');
   assert.ok(/clearTimeout\(window\.__revealFailsafe\)/.test(html), 'reveal 初始化后应清掉兜底定时器');
+});
+
+test('高容器货架 .shelf 不带 reveal（避免 threshold 超视口比例后永不触发的隐形陷阱）', () => {
+  assert.ok(!html.includes('class="shelf reveal"'), '.shelf 不应挂 reveal');
+});
+
+// ---- 本轮审查发现的交互回归：滚动目标、前进后退、筛选 hash、内容去重、复制竞态 ----
+
+test('深链滚动目标为整行 item（block:start + instant），不再把详情正文滚到中央露出无标题内容', () => {
+  const { render, nodes } = loadRenderer({ hash: '#readme-banner' });
+  render(data);
+  const target = nodes['skill-list'].children.find((it) => it.getAttribute('data-skill') === 'readme-banner');
+  assert.equal(target.scrollCalls.length, 1, '深链命中后整行应滚动一次');
+  assert.equal(target.scrollCalls[0].block, 'start');
+  assert.equal(target.scrollCalls[0].behavior, 'instant');
+  assert.equal(detailOf(target).scrollCalls.length, 0, '不应滚动 detail 节点');
+});
+
+test('浏览器后退/前进在展开详情间正确切换并收起上一项（hashchange + popstate 去重不重复滚动）', () => {
+  const { render, nodes, win, loc } = loadRenderer();
+  render(data);
+  const a = nodes['skill-list'].children.find((it) => it.getAttribute('data-skill') === 'readme-craft');
+  const b = nodes['skill-list'].children.find((it) => it.getAttribute('data-skill') === 'changelog-craft');
+
+  toggleOf(a).handlers.click[0]();
+  toggleOf(b).handlers.click[0]();
+  assert.equal(loc.hash, '#changelog-craft');
+  assert.equal(detailOf(b).hidden, false);
+
+  win.history.back();
+  assert.equal(loc.hash, '#readme-craft', '后退应回到上一个展开项 hash');
+  assert.equal(detailOf(a).hidden, false, '后退后 readme-craft 应展开');
+  assert.equal(detailOf(b).hidden, true, '后退后 changelog-craft 应收起');
+
+  win.history.back();
+  assert.equal(loc.hash, '', '再后退一次应回到空 hash');
+  assert.equal(detailOf(a).hidden, true, '空 hash 时由 hash 展开项应收起');
+
+  win.history.forward();
+  assert.equal(loc.hash, '#readme-craft');
+  assert.equal(detailOf(a).hidden, false, '前进应重新展开对应项');
+  // 两次跨 hash 的穿梭各只滚一次（popstate 与 hashchange 若没去重会变成 4 次）；滚到空 hash 不强制跳动
+  assert.equal(a.scrollCalls.length, 2, '两次跨 hash 后退/前进各滚一次（去重生效）');
+  assert.equal(b.scrollCalls.length, 0, '手动点击展开不触发页面跳动');
+});
+
+test('切分类滤掉深链项时清 hash、不复活展开；保留仍可见项的展开状态', () => {
+  const { render, nodes, loc } = loadRenderer({ hash: '#readme-banner' });
+  render(data); // readme-banner 属 design
+  const banner = nodes['skill-list'].children.find((it) => it.getAttribute('data-skill') === 'readme-banner');
+  assert.equal(detailOf(banner).hidden, false);
+
+  // 先展开 design 里的 readme-banner，再切到 documentation
+  const docChip = nodes['skill-filters'].children.find((c) => c.getAttribute('data-category') === 'documentation');
+  docChip.handlers.click[0]();
+  assert.equal(loc.hash, '', '当前深链项不在筛选结果里时应清掉 hash');
+  const namesAfterFilter = nodes['skill-list'].children.map((it) => it.getAttribute('data-skill'));
+  assert.ok(!namesAfterFilter.includes('readme-banner'));
+
+  // 切回「全部」，readme-banner 不应因残留 hash 又自动弹开
+  nodes['skill-filters'].children[0].handlers.click[0]();
+  const bannerAgain = nodes['skill-list'].children.find((it) => it.getAttribute('data-skill') === 'readme-banner');
+  assert.equal(detailOf(bannerAgain).hidden, true, '切回全部时不应复活旧的 hash 展开');
+
+  // 手动展开某项后切到包含它的分类，展开状态保留（不被 render 重建冲掉）
+  const craft = nodes['skill-list'].children.find((it) => it.getAttribute('data-skill') === 'readme-craft');
+  toggleOf(craft).handlers.click[0]();
+  assert.equal(detailOf(craft).hidden, false);
+  nodes['skill-filters'].children.find((c) => c.getAttribute('data-category') === 'documentation').handlers.click[0]();
+  const craftFiltered = nodes['skill-list'].children.find((it) => it.getAttribute('data-skill') === 'readme-craft');
+  assert.equal(detailOf(craftFiltered).hidden, false, '筛选后仍可见的已展开项应保持展开');
+});
+
+test('详情不再逐字复读行内 description，触发词 chip 点击触发 copyText', () => {
+  const { render, nodes, copyCalls } = loadRenderer();
+  render(data);
+  const item = nodes['skill-list'].children[0];
+  const s = data.skills.find((x) => x.name === item.getAttribute('data-skill'));
+  const detailText = allText(detailOf(item));
+  assert.ok(!detailText.includes(s.description), '详情里不应把行内摘要再打印一遍');
+  assert.ok(allText(item).includes(s.description), '行内仍保留摘要');
+
+  const chips = [];
+  (function walk(n) { if (n.tagName === 'BUTTON' && n.className === 'trigger-chip') chips.push(n); n.children.forEach(walk); })(detailOf(item));
+  assert.ok(chips.length > 0, '应渲染触发词 chip 按钮');
+  assert.equal(chips[0].textContent, s.triggers[0]);
+  assert.equal(chips[0].type, 'button');
+  chips[0].handlers.click[0]();
+  assert.deepEqual(copyCalls.map((c) => c.text), [s.triggers[0]], '点击触发词 chip 应复制该触发词原文');
+});
+
+/** 用假时钟抠出真实 copyText 函数执行。 */
+function loadCopyText({ execOk = true, clipboardOk = true } = {}) {
+  const begin = '/* ---- copy helper ---- */';
+  const end = '/* ---- copy delegation ---- */';
+  const a = html.indexOf(begin), b = html.indexOf(end);
+  assert.ok(a > -1 && b > a, 'copy helper 锚点注释必须存在');
+  const code = html.slice(a + begin.length, b);
+
+  const timers = [];
+  const fakeSetTimeout = (fn, ms) => { timers.push({ fn, at: ms, cleared: false }); return timers.length - 1; };
+  const fakeClearTimeout = (id) => { if (timers[id]) timers[id].cleared = true; };
+  const statusNode = createNode('p');
+  const body = createNode('body');
+  body.appendChild = (n) => { body.children.push(n); return n; };
+  const doc = {
+    activeElement: null,
+    getElementById: (id) => (id === 'action-status' ? statusNode : null),
+    createElement: createNode,
+    body,
+    execCommand: () => execOk,
+  };
+  const navigator = {
+    clipboard: clipboardOk ? { writeText: () => Promise.resolve() } : null,
+  };
+  const copyText = new Function(
+    'document', 'navigator', 'window', 'setTimeout', 'clearTimeout',
+    code + '\nreturn copyText;',
+  )(doc, navigator, { isSecureContext: true }, fakeSetTimeout, fakeClearTimeout);
+
+  function tick(ms) {
+    // 推进到指定毫秒：只触发到期且未取消的 timer
+    let now = 0;
+    const due = timers.filter((t) => !t.cleared && t.at <= ms).sort((x, y) => x.at - y.at);
+    for (const t of due) { t.cleared = true; t.fn(); }
+    now = ms;
+    return now;
+  }
+  return { copyText, tick, timers };
+}
+
+test('copyText 连点两次（间隔 0.6s）不会把按钮永久卡在「已复制」', async () => {
+  const { copyText, tick } = loadCopyText();
+  const btn = createNode('button');
+  btn.textContent = '复制';
+  copyText('hello', btn);
+  await Promise.resolve(); // 等 clipboard.then(done(true))
+  assert.equal(btn.textContent, '已复制');
+  await new Promise((r) => { const real = globalThis.setTimeout; real(r, 5); });
+
+  // 手动推进时钟到 600ms：点第二次
+  tick(600);
+  copyText('hello', btn);
+  await Promise.resolve();
+  assert.equal(btn.textContent, '已复制');
+
+  // 推进到 2700ms（超过第一次与第二次各自的 1500ms）
+  tick(2700);
+  assert.equal(btn.textContent, '复制', '两次点击完成后按钮应恢复原始文案「复制」');
+});
+
+test('copyText 真实失败时如实显示「复制失败」并恢复原文案', async () => {
+  const { copyText, tick } = loadCopyText({ execOk: false, clipboardOk: false });
+  const btn = createNode('button');
+  btn.textContent = '复制';
+  copyText('hello', btn);
+  assert.equal(btn.textContent, '复制失败', '失败不谎报成功');
+  tick(1600);
+  assert.equal(btn.textContent, '复制', '1.5s 后恢复原文案');
 });

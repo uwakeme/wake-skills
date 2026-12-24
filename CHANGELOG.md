@@ -22,6 +22,9 @@
 
 ### Fixed
 
+- 修复主页深链三处问题：① 跳转改滚整行到顶部（`block: 'start'` + `instant`），不再把详情正文滚到视口中央、把技能标题挤出屏幕；② 展开改用 `history.pushState`（收起用 `replaceState`），并合并去重 `popstate`/`hashchange`，浏览器前进后退现在能真正逐个恢复展开态（后退到空 hash 收起对应项）；③ 切分类滤掉深链项时同步清掉 hash 与展开缓存，切回「全部」不再复活旧详情，仍可见项的展开状态跨筛选保留
+- 修复主页复制按钮 1.5 秒内连点两次后永久停在「已复制」的计时器竞态：原始文案只记一次，每次完成前清除上一次恢复定时器
+- 修复主页无障碍与详情展示：改 WAI-ARIA 手风琴结构（`h3 > button`、`aria-labelledby` 指向技能名、`aria-controls` 配对详情），去掉覆盖按钮内容的 `aria-label`（此前读屏只念名称和版本、读不到技能说明）；详情不再逐字复读行内摘要；触发词去掉裸反引号改可点击复制的 chip；references 链接补上 `ref-list` class 让既有胶囊样式真正生效；货架高容器 `.shelf` 去掉 `reveal` 并去掉桌面失效的旧 `.skill-row` 规则；移动端导航不再隐藏「技能 / 安装」入口
 - 修复 pre-commit 触发面漏掉 `references/*.md`：只增删参考文件的提交此前不触发重建，提交后立即产生 `skills.json` 与主页内联数据漂移；同时 pre-commit 改为在暂存快照内追加执行 `lint-skills.mjs`，在本地提交阶段拦住 marketplace 与 plugin.json 版本/描述脱节
 - 修复 README 与 marketplace 的反向不一致：`injectReadme` 此前只增改不查漏，marketplace 移除 skill 后 README「当前 skill」段里的孤儿段落永久残留且不报警；现在 `build` 打印孤儿段落告警、`lint` 转为失败退出（手写段落不自动删除）
 - `parseFrontmatter` 支持普通多行标量的缩进续行折叠（此前跨行写的 `description` 会被静默截断）；`gitOutput` 屏蔽无 `origin` 环境下 git 打到 stderr 的 `fatal:` 噪声

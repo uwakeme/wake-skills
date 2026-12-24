@@ -149,28 +149,13 @@ section { border-top: 1px solid var(--border); }
 
 /* ---------- skill 货架 ---------- */
 .shelf { border-top: 1px solid var(--border); }
-.skill-row {
-  display: grid;
-  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 2fr);
-  gap: 6px 40px;
-  padding: 22px 16px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text);
-  transition: background 0.15s ease;
-}
-.skill-row:hover { background: var(--surface); text-decoration: none; }
-.skill-name { font-family: var(--font-mono); font-weight: 600; font-size: 1.02rem; color: var(--text); }
-.skill-row:hover .skill-name { color: var(--amber); }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.shelf-note { padding-top: 20px; color: var(--dim); font-size: 0.85rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chip {
-  font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.04em;
-  border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; color: var(--dim);
+  font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.02em;
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; color: var(--dim);
 }
 .chip.ver { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 35%, var(--border)); }
-.skill-desc { display: block; color: var(--text); font-size: 0.95rem; }
-.skill-triggers { display: block; font-family: var(--font-mono); font-size: 0.75rem; color: var(--dim); margin-top: 6px; }
-.skill-triggers .t { color: var(--teal); }
-.shelf-note { padding-top: 20px; color: var(--dim); font-size: 0.85rem; }
 
 /* ---------- install ---------- */
 .install-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 48px); }
@@ -213,8 +198,9 @@ footer { border-top: 1px solid var(--border); }
 .footer-inner .fm-mini b { color: var(--amber); font-weight: 400; }
 
 /* ---------- reveal ---------- */
-@media (prefers-reduced-motion: no-preference) {
+  @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+  .chev { transition: none; }
   .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.5s ease, transform 0.5s ease; }
   .reveal.visible { opacity: 1; transform: none; }
   .fm-line { opacity: 0; animation: fm-in 0.4s ease forwards; }
@@ -234,43 +220,79 @@ footer { border-top: 1px solid var(--border); }
 /* ---------- mobile ---------- */
 @media (max-width: 768px) {
   .hero { grid-template-columns: 1fr; padding-top: 40px; }
-  .nav-links a:not(.gh) { display: none; }
-  .skill-row { grid-template-columns: 1fr; gap: 10px; }
+  .nav { gap: 12px; }
+  .nav-links { gap: 12px; font-size: 0.85rem; }
+  .nav-links a.gh { padding: 5px 10px; }
   .install-grid { grid-template-columns: minmax(0, 1fr); }
-  .mini-install code { max-width: 55vw; }
+  .skill-toggle { padding: 16px; gap: 12px; }
+  .skill-detail { margin: 0 8px 8px; padding: 14px; }
 }
 
 /* ---------- skill detail ---------- */
-.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0; }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0 20px; }
 .filter-chip { background: transparent; cursor: pointer; user-select: none; }
 .filter-chip[aria-pressed="true"] { color: var(--bg); background: var(--teal); border-color: var(--teal); }
-.skill-item { border-top: 1px solid var(--border); }
-.skill-item:first-child { border-top: none; }
-.skill-toggle {
-  display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start;
-  width: 100%; text-align: left; background: none; border: 0; cursor: pointer;
-  padding: 22px 10px; color: inherit; font: inherit;
+#skill-list { display: grid; gap: 12px; }
+.skill-item {
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  transition: border-color 0.2s ease;
 }
-.skill-toggle:hover { background: var(--surface); }
+.skill-item.open { border-color: color-mix(in srgb, var(--teal) 45%, var(--border)); }
+.skill-heading { margin: 0; font-size: inherit; font-weight: inherit; }
+.skill-toggle {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;
+  width: 100%; text-align: left; background: none; border: 0; border-radius: 12px; cursor: pointer;
+  padding: 20px 22px; color: inherit; font: inherit;
+  transition: color 0.15s ease;
+}
+.skill-item.open .skill-toggle { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.skill-toggle:hover .skill-name { color: var(--amber); }
+.skill-main { display: block; min-width: 0; flex: 1; }
+.skill-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
+.skill-name { font-family: var(--font-mono); font-weight: 600; font-size: 1.05rem; color: var(--text); transition: color 0.15s ease; }
+.skill-desc { display: block; color: var(--text); font-size: 0.94rem; line-height: 1.65; max-width: 76ch; }
+.skill-side { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--dim); font-size: 0.8rem; padding-top: 3px; }
+.chev {
+  display: inline-block; width: 7px; height: 7px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translate(-1px, -1px); transform-origin: center;
+  transition: transform 0.2s ease;
+}
+.skill-toggle[aria-expanded="true"] .chev { transform: rotate(-135deg) translate(-1px, -1px); }
+.skill-toggle[aria-expanded="true"] .toggle-label { color: var(--teal); }
+
+/* 详情收进带左侧强调边的内嵌面板：和上面的行是一个整体，且不复读行内摘要 */
 .skill-detail {
-  padding: 4px 10px 26px; min-width: 0;
-  display: grid; gap: 18px;
+  margin: 0 14px 14px; padding: 16px 18px; min-width: 0;
+  background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--teal);
+  border-radius: 8px;
 }
 .skill-detail[hidden] { display: none !important; }
-.skill-detail dl { display: grid; gap: 16px; min-width: 0; }
-.skill-detail dt { color: var(--dim); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
-.skill-detail dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.skill-detail .cmd { max-width: 100%; }
+.skill-detail dl { display: grid; gap: 16px; min-width: 0; margin: 0; }
+.skill-detail dl > div { display: grid; gap: 6px; min-width: 0; }
+.skill-detail dt { color: var(--dim); font-size: 0.76rem; letter-spacing: 0.06em; margin-bottom: 4px; }
+.skill-detail dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; color: var(--text); }
+.skill-detail .cmd { max-width: 100%; margin-top: 4px; }
 .skill-detail .cmd code { white-space: normal; overflow-wrap: anywhere; }
-.detail-links { display: flex; flex-wrap: wrap; gap: 14px; }
+.trigger-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.trigger-chip {
+  font-family: var(--font-mono); font-size: 0.78rem; color: var(--teal);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 10px; cursor: pointer; text-align: left; line-height: 1.45;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.trigger-chip:hover { border-color: var(--teal); color: var(--text); }
+.anti-item { display: block; color: var(--dim); font-size: 0.86rem; }
+.detail-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.85rem; }
 .ref-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.ref-list a { font-family: var(--font-mono); font-size: 0.78rem; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
-.skill-detail .cmd { margin-top: 8px; }
+.ref-list a {
+  font-family: var(--font-mono); font-size: 0.78rem; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px;
+  text-decoration: none;
+}
+.ref-list a:hover { color: var(--amber); border-color: var(--amber); text-decoration: none; }
+.copy-btn { min-width: 48px; text-align: center; }
 #skill-load-error { padding: 24px 0; }
-/* 列表行现在是可展开的按钮：外层 .skill-toggle 已有 padding 与分隔线，
-   内层 .skill-row 若保留自己的 padding 和 border-bottom，
-   上下留白翻倍、相邻两条之间会出现 2px 粗线。这里把内层清零。 */
-.skill-item .skill-row { padding: 0; border-bottom: 0; }
 </style>
 <noscript><style>.reveal{opacity:1 !important;transform:none !important}</style></noscript>
 <script>
@@ -334,7 +356,7 @@ footer { border-top: 1px solid var(--border); }
         <span class="label">Plugins · marketplace.json</span>
         <h2 id="skills-h2">全部技能</h2>
       </div>
-      <div class="shelf reveal">
+      <div class="shelf">
         <div class="filter-bar" id="skill-filters" role="group" aria-label="按分类筛选"></div>
         <p id="skill-empty" class="shelf-note" hidden>当前分类没有技能。</p>
         <div id="skill-list"></div>
@@ -395,17 +417,24 @@ footer { border-top: 1px solid var(--border); }
 </footer>
 
 <script>
+/* ---- copy helper ---- */
 function copyText(text, btn) {
   var status = document.getElementById('action-status');
+  // 原始文案只取第一次：连点两次时第二次读到的已是「已复制」，存下来就会把按钮永远卡在已复制。
+  var label = btn.getAttribute('data-default-label') || btn.textContent;
+  btn.setAttribute('data-default-label', label);
   function done(ok) {
-    var old = btn.textContent;
+    if (btn._copyTimer) clearTimeout(btn._copyTimer);
     var message = ok ? '已复制' : '复制失败';
     btn.textContent = message;
+    btn._copyTimer = setTimeout(function () {
+      btn.textContent = label;
+      btn._copyTimer = null;
+    }, 1500);
     if (status) {
       status.textContent = message;
       setTimeout(function () { if (status.textContent === message) status.textContent = ''; }, 1500);
     }
-    setTimeout(function () { btn.textContent = old; }, 1500);
   }
   function fallback() {
     var ta;
@@ -417,7 +446,9 @@ function copyText(text, btn) {
     } catch (err) { done(false); }
     finally {
       if (ta) ta.remove();
-      if (active && active.focus) active.focus({ preventScroll: true });
+      if (active && active.focus) {
+        try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
+      }
     }
   }
   if (navigator.clipboard && window.isSecureContext) {
@@ -426,8 +457,9 @@ function copyText(text, btn) {
     fallback();
   }
 }
-/* 复制按钮统一走事件委托：静态命令块与详情里动态生成的按钮共用一套逻辑，
-    clipboard 被拒时回落 execCommand，仍失败就如实显示「复制失败」，不谎报已复制。 */
+/* ---- copy delegation ---- */
+/* 复制按钮统一走事件委托：静态命令块与详情里动态生成的安装命令按钮共用一套逻辑，
+   clipboard 被拒时回落 execCommand，仍失败如实显示「复制失败」，不谎报已复制。 */
 document.addEventListener('click', function (e) {
   var btn = e.target && e.target.closest ? e.target.closest('.copy-btn') : null;
   if (!btn) return;
@@ -459,37 +491,83 @@ function initSkills() {
   var payload = null;
   var active = 'all';
   var byName = Object.create(null);
+  var openNames = Object.create(null);
+  var hashOpened = null;
 
   function setOpen(name, open) {
+    openNames[name] = Boolean(open);
     var rec = byName[name];
     if (!rec) return;
     rec.detail.hidden = !open;
+    rec.item.className = open ? 'skill-item open' : 'skill-item';
     rec.toggle.setAttribute('aria-expanded', String(open));
-    rec.toggle.setAttribute('aria-label', rec.toggle.getAttribute('data-name') + '，版本 ' +
-      rec.toggle.getAttribute('data-version') + '，' + (open ? '收起详情' : '展开详情'));
+    rec.label.textContent = open ? '收起' : '详情';
   }
-  /* 深链：#<skill-name> 自动展开对应详情，便于把某个 skill 的链接分享出去。
-     scroll 仅在初次加载 / hashchange 时为真；切分类重渲染不滚动，免得打断用户。 */
+
+  function parseHash() {
+    try { return decodeURIComponent((location.hash || '').replace(/^#/, '')); }
+    catch (err) { return ''; }
+  }
+
+  /* 滚整行到顶部（配合 html 的 scroll-padding-top: 80px 让开 sticky 导航），
+     而不是把详情正文滚到视口中央把标题挤出屏幕外。instant 避免深链加载撞上平滑滚动。 */
+  function scrollToItem(item) {
+    if (!item || !item.scrollIntoView) return;
+    try { item.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+    catch (e) { item.scrollIntoView({ block: 'start' }); }
+  }
+
   function applyHash(scroll) {
-    var name;
-    try {
-      name = decodeURIComponent((location.hash || '').replace(/^#/, ''));
-    } catch (err) { return; }
-    if (!name || !byName[name]) return;
-    setOpen(name, true);
-    if (scroll && byName[name].detail.scrollIntoView) {
-      byName[name].detail.scrollIntoView({ block: 'center' });
+    var name = parseHash();
+    if (name && byName[name]) {
+      if (hashOpened && hashOpened !== name) setOpen(hashOpened, false);
+      setOpen(name, true);
+      hashOpened = name;
+      if (scroll) scrollToItem(byName[name].item);
+    } else if (hashOpened) {
+      // hash 被后退清掉或改成页内锚点（#skills 等）：把由 hash 展开的那项收起来。
+      setOpen(hashOpened, false);
+      hashOpened = null;
     }
   }
-  function setHash(name) {
-    if (name === null) return;
-    try {
-      if (window.history && window.history.replaceState) {
-        window.history.replaceState(null, '', name ? '#' + name : location.pathname + location.search);
-      }
-    } catch (e) { /* file:// 下部分浏览器禁止改 history，忽略 */ }
+
+  function baseUrl() {
+    if (typeof location.href === 'string') return location.href.split('#')[0];
+    return location.pathname + location.search;
   }
-  window.addEventListener('hashchange', function () { applyHash(true); });
+
+  /* 展开用 pushState 让浏览器后退能退回上一个展开状态；收起用 replaceState 清 hash，
+     免得刚关掉的详情又被后退重新打开。 */
+  function writeHash(name, push) {
+    var url = name ? ('#' + name) : baseUrl();
+    try {
+      if (window.history) {
+        if (push && window.history.pushState) { window.history.pushState(null, '', url); return; }
+        if (!push && window.history.replaceState) { window.history.replaceState(null, '', url); return; }
+      }
+    } catch (e) { /* file:// 下部分浏览器限制 history API，退回直接改 hash */ }
+    if (name) location.hash = name;
+  }
+
+  var lastNavHash = location.hash || '';
+  var ignoreNextHashEvent = false;
+  function syncHashNow() { lastNavHash = location.hash || ''; }
+
+  /* 浏览器在片段历史穿梭时先派 popstate 再派 hashchange（若 hash 变了），合并成一次处理避免滚两次。 */
+  window.addEventListener('popstate', function () {
+    ignoreNextHashEvent = ((location.hash || '') !== lastNavHash);
+    lastNavHash = location.hash || '';
+    applyHash(true);
+  });
+  window.addEventListener('hashchange', function () {
+    if (ignoreNextHashEvent) {
+      ignoreNextHashEvent = false;
+      lastNavHash = location.hash || '';
+      return;
+    }
+    lastNavHash = location.hash || '';
+    applyHash(true);
+  });
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -498,9 +576,6 @@ function initSkills() {
     return n;
   }
 
-  /* 首屏 eyebrow 与 fm-card 上的数量同样由数据决定；
-     HTML 里的字面值由 scripts/build-site-data.mjs 按 id 注入，
-     这里只是 JS 生效时的运行时兜底（file:// 下 JS 不跑，靠的就是那个字面值）。 */
   function paintCount(count) {
     var hero = document.getElementById('hero-skill-count');
     var card = document.getElementById('fm-skill-count');
@@ -508,15 +583,14 @@ function initSkills() {
     if (card) card.textContent = String(count);
   }
 
-  function detailList(title, items, render) {
+  function detailList(title, items, renderItem, ddClass) {
     var wrap = el('div');
     var dt = el('dt', null, title);
-    var dd = el('dd');
+    var dd = el('dd', ddClass || null);
     items.forEach(function (x, i) {
-      // 相邻 inline 节点（触发词 span、references 链接）之间补一个空格，
-      // 否则文件名 / 反引号会连成一串读不开。
+      // 相邻节点之间补空格文本节点，纯文本/读屏下也能分开。
       if (i) dd.appendChild(document.createTextNode(' '));
-      dd.appendChild(render(x));
+      dd.appendChild(renderItem(x));
     });
     wrap.appendChild(dt); wrap.appendChild(dd);
     return wrap;
@@ -529,32 +603,28 @@ function initSkills() {
     var references = s.references || [];
     var dl = el('dl');
 
-    var desc = el('div');
-    desc.appendChild(el('dt', null, '说明'));
-    var d = el('dd', null, s.description);
-    desc.appendChild(d);
-    dl.appendChild(desc);
-
     if (triggers.length) {
-      dl.appendChild(detailList('触发词', triggers, function (t) {
-        return el('span', 't', '`' + t + '`');
-      }));
+      dl.appendChild(detailList('触发词（点击复制这句指令）', triggers, function (t) {
+        var chip = el('button', 'trigger-chip', t);
+        chip.type = 'button';
+        chip.setAttribute('title', '复制「' + t + '」');
+        chip.addEventListener('click', function () { copyText(t, chip); });
+        return chip;
+      }, 'trigger-list'));
     }
     if (antiTriggers.length) {
       dl.appendChild(detailList('不适用场景', antiTriggers, function (t) {
-        var li = el('span', null, '· ' + t);
-        li.style.display = 'block';
-        return li;
-      }));
+        return el('span', 'anti-item', '· ' + t);
+      }, 'anti-list'));
     }
     if (references.length) {
-      dl.appendChild(detailList('references（' + references.length + '）', references, function (f) {
+      dl.appendChild(detailList('参考资料（' + references.length + '）', references, function (f) {
         var a = el('a', null, f);
         a.href = s.url + '/references/' + f;
         a.target = '_blank';
         a.rel = 'noopener';
         return a;
-      }));
+      }, 'ref-list'));
     }
 
     var cmdWrap = el('div');
@@ -569,10 +639,10 @@ function initSkills() {
     btn.setAttribute('aria-label', '复制 ' + s.name + ' 安装命令');
     cmd.appendChild(code); cmd.appendChild(btn);
     dd2.appendChild(cmd);
-    var links = el('p', 'note detail-links');
-    var repo = el('a', null, 'GitHub 目录');
+    var links = el('div', 'detail-links');
+    var repo = el('a', null, 'GitHub 目录 ↗');
     repo.href = s.url; repo.target = '_blank'; repo.rel = 'noopener';
-    var md = el('a', null, 'SKILL.md 原文');
+    var md = el('a', null, 'SKILL.md 原文 ↗');
     md.href = s.url + '/SKILL.md'; md.target = '_blank'; md.rel = 'noopener';
     links.appendChild(repo); links.appendChild(md);
     dd2.appendChild(links);
@@ -580,13 +650,10 @@ function initSkills() {
     dl.appendChild(cmdWrap);
 
     host.appendChild(dl);
-    // 复制点击由文档级事件委托统一处理（见脚本顶部 copyText），此处不再单独绑定。
   }
 
   function render() {
     listEl.textContent = '';
-    // 必须是无原型对象：#constructor / #toString 这类 hash 会让 byName[name] 取到原型上的东西，
-    // 随后 rec.detail 抛 TypeError，列表被隐藏并显示「技能数据加载失败」。
     byName = Object.create(null);
     var visible = payload.skills.filter(function (s) {
       return active === 'all' || s.category === active;
@@ -594,50 +661,71 @@ function initSkills() {
     emptyEl.hidden = visible.length !== 0;
     visible.forEach(function (s) {
       var references = s.references || [];
-      var triggers = s.triggers || [];
       var item = el('div', 'skill-item');
-      // button 的内容模型只允许短语内容：整行改用 span，块级排版交给 CSS 的 display。
-      var head = el('span', 'skill-row');
-      var left = el('span');
-      left.appendChild(el('span', 'skill-name', s.name));
+      item.setAttribute('data-skill', s.name);
+
+      // WAI-ARIA 手风琴结构：h3 包 button（合法 HTML，支持按标题跳转），
+      // button 内全用 span（button 只允许短语内容）。
+      var heading = el('h3', 'skill-heading');
+      var toggle = el('button', 'skill-toggle');
+      toggle.type = 'button';
+      toggle.id = 'toggle-' + s.name;
+      toggle.setAttribute('data-name', s.name);
+      toggle.setAttribute('data-version', s.version);
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-controls', 'detail-' + s.name);
+      toggle.setAttribute('aria-labelledby', 'name-' + s.name);
+
+      var main = el('span', 'skill-main');
+      var headline = el('span', 'skill-headline');
+      var nameSpan = el('span', 'skill-name', s.name);
+      nameSpan.id = 'name-' + s.name;
+      headline.appendChild(nameSpan);
       var chips = el('span', 'chips');
       chips.appendChild(el('span', 'chip ver', 'v' + s.version));
       chips.appendChild(el('span', 'chip', s.category));
       if (references.length) chips.appendChild(el('span', 'chip', references.length + ' refs'));
-      left.appendChild(chips);
-      var right = el('span');
-      right.appendChild(el('span', 'skill-desc', s.description));
-      if (triggers.length) {
-        var tp = el('span', 'skill-triggers', '触发 ');
-        triggers.slice(0, 3).forEach(function (t) { tp.appendChild(el('span', 't', '`' + t + '` ')); });
-        right.appendChild(tp);
-      }
-      head.appendChild(left); head.appendChild(right);
+      headline.appendChild(chips);
+      main.appendChild(headline);
+      main.appendChild(el('span', 'skill-desc', s.description));
+
+      var side = el('span', 'skill-side');
+      side.setAttribute('aria-hidden', 'true');
+      var label = el('span', 'toggle-label', '详情');
+      var chev = el('span', 'chev');
+      side.appendChild(label);
+      side.appendChild(chev);
+
+      toggle.appendChild(main); toggle.appendChild(side);
+      heading.appendChild(toggle);
 
       var detail = el('div', 'skill-detail');
+      detail.id = 'detail-' + s.name;
+      detail.setAttribute('role', 'region');
+      detail.setAttribute('aria-labelledby', toggle.id);
       detail.hidden = true;
       renderDetail(s, detail);
 
-      var toggle = el('button', 'skill-toggle');
-      toggle.type = 'button';
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.setAttribute('data-name', s.name);
-      toggle.setAttribute('data-version', s.version);
-      toggle.setAttribute('aria-label', s.name + '，版本 ' + s.version + '，展开详情');
-      toggle.appendChild(head);
       toggle.addEventListener('click', function () {
         var open = detail.hidden;
         setOpen(s.name, open);
+        if (open) {
+          hashOpened = s.name;
+          writeHash(s.name, true);
+        } else {
+          writeHash(null, false);
+          if (hashOpened === s.name) hashOpened = null;
+        }
+        syncHashNow();
         if (statusEl) statusEl.textContent = s.name + (open ? '详情已展开' : '详情已收起');
-        setHash(open ? s.name : (location.hash === '#' + s.name ? '' : null));
       });
 
-      byName[s.name] = { detail: detail, toggle: toggle };
-      item.appendChild(toggle);
+      byName[s.name] = { item: item, detail: detail, toggle: toggle, label: label };
+      setOpen(s.name, openNames[s.name] === true);
+      item.appendChild(heading);
       item.appendChild(detail);
       listEl.appendChild(item);
     });
-    applyHash(false);
   }
 
   function renderFilters() {
@@ -646,13 +734,26 @@ function initSkills() {
     cats.forEach(function (c) {
       var b = el('button', 'chip filter-chip', c === 'all' ? '全部' : c);
       b.type = 'button';
+      b.setAttribute('data-category', c);
       b.setAttribute('aria-pressed', String(active === c));
       b.addEventListener('click', function () {
         active = c;
-        // 原地更新 aria-pressed，不重建 chips：重建会销毁被聚焦的节点。
         Array.prototype.forEach.call(filterEl.children, function (chip) {
           chip.setAttribute('aria-pressed', String(chip === b));
         });
+        // hash 指向的 skill 若不在新分类下，清掉 hash：免得切回「全部」时旧详情又自动弹开。
+        var h = parseHash();
+        if (h) {
+          var stillVisible = payload.skills.some(function (s) {
+            return s.name === h && (c === 'all' || s.category === c);
+          });
+          if (!stillVisible) {
+            setOpen(h, false); // 同时清掉 openNames，否则切回全部时仍会被 openNames 恢复展开
+            writeHash(null, false);
+            syncHashNow();
+            hashOpened = null;
+          }
+        }
         render();
         if (statusEl) statusEl.textContent = '已筛选 ' + (c === 'all' ? '全部分类' : c) +
           '，显示 ' + listEl.children.length + ' 个技能';

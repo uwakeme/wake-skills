@@ -20,6 +20,15 @@ test('parseFrontmatter: UTF-8 BOM 与数字缩进块标量可解析', () => {
   assert.ok(body.startsWith('# alpha'));
 });
 
+test('parseFrontmatter: 普通多行标量折叠缩进续行，不误吞下一个顶层字段', () => {
+  const md = '---\nname: alpha\ndescription: 这是一个跨行写的普通标量，\n  第二行接在这里，\n  第三行结束。\nrisk: safe\n---\n# alpha\n';
+  const { fields, body } = parseFrontmatter(md);
+  assert.equal(fields.name, 'alpha');
+  assert.equal(fields.risk, 'safe');
+  assert.equal(fields.description, '这是一个跨行写的普通标量， 第二行接在这里， 第三行结束。');
+  assert.ok(body.startsWith('# alpha'));
+});
+
 test('parseFrontmatter: 折叠块标量 description 并分离正文', () => {
   const md = skillMd('readme-craft');
   const { fields, body } = parseFrontmatter(md);

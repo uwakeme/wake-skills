@@ -35,6 +35,17 @@ export function parseFrontmatter(text) {
       }
       fields[key] = buf.join('\n');
       i = j - 1;
+    } else if (raw !== '' && !/^[[{]/.test(raw)) {
+      // 普通标量（plain scalar）允许折行续写：后续缩进行属于同一值，按 YAML 规则折成空格。
+      // 顶层 key 都在第 0 列（/^([A-Za-z_])/ 已保证），所以「行首空白 + 非空」一定是续行而非下一个字段。
+      const parts = [raw];
+      let j = i + 1;
+      for (; j < lines.length; j += 1) {
+        if (!/^\s+\S/.test(lines[j])) break;
+        parts.push(lines[j].trim());
+      }
+      fields[key] = parts.join(' ').replace(/^["']|["']$/g, '');
+      i = j - 1;
     } else {
       fields[key] = raw.replace(/^["']|["']$/g, '');
     }

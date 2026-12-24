@@ -603,3 +603,36 @@ test('injectReadme: 一切正常时不产生告警', () => {
   injectReadme(readme, [{ name: 'a', version: '1.0.0', triggers: ['x'] }], warnings);
   assert.deepEqual(warnings, []);
 });
+
+test('injectReadme: 「当前 skill」段内的未登记孤儿段落告警且不删手写内容，段外标题不误报', () => {
+  const warnings = [];
+  const readme = [
+    '## 当前 skill',
+    '',
+    '### [alpha](./alpha) `v1.0.0`',
+    '',
+    '描述 A。',
+    '',
+    '触发词：`甲`。',
+    '',
+    '### [ghost-skill](./ghost-skill) `v0.9.0`',
+    '',
+    '已从 marketplace 移除的手写说明。',
+    '',
+    '触发词：`幽灵`。',
+    '',
+    '## 附录',
+    '',
+    '### [example-only](./example-only)',
+    '',
+    '这里是文档示例，不属于当前 skill 列表。',
+    '',
+  ].join('\n');
+  const out = injectReadme(readme, [{ name: 'alpha', version: '1.0.0', triggers: ['甲'] }], warnings);
+  assert.equal(warnings.length, 1, '只应报段内的 ghost-skill 一条告警：' + warnings.join('; '));
+  assert.match(warnings[0], /ghost-skill/);
+  assert.match(warnings[0], /孤儿段落/);
+  assert.ok(!warnings[0].includes('example-only'), '「当前 skill」段外的示例标题不应误报');
+  assert.ok(out.includes('已从 marketplace 移除的手写说明。'), '手写内容不自动删除，交给作者确认');
+  assert.equal(out, injectReadme(out, [{ name: 'alpha', version: '1.0.0', triggers: ['甲'] }]), '幂等');
+});

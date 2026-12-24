@@ -22,6 +22,9 @@
 
 ### Fixed
 
+- 修复 pre-commit 触发面漏掉 `references/*.md`：只增删参考文件的提交此前不触发重建，提交后立即产生 `skills.json` 与主页内联数据漂移；同时 pre-commit 改为在暂存快照内追加执行 `lint-skills.mjs`，在本地提交阶段拦住 marketplace 与 plugin.json 版本/描述脱节
+- 修复 README 与 marketplace 的反向不一致：`injectReadme` 此前只增改不查漏，marketplace 移除 skill 后 README「当前 skill」段里的孤儿段落永久残留且不报警；现在 `build` 打印孤儿段落告警、`lint` 转为失败退出（手写段落不自动删除）
+- `parseFrontmatter` 支持普通多行标量的缩进续行折叠（此前跨行写的 `description` 会被静默截断）；`gitOutput` 屏蔽无 `origin` 环境下 git 打到 stderr 的 `fatal:` 噪声
 - 修复主页 `file://` 打开时内联数据可能尚未解析就开始读取的问题：渲染初始化等待 `DOMContentLoaded`，内联数据不可用时才回落 `fetch`
 - 修复主页详情被 CSS 的 `display: grid` 覆盖 `hidden`、默认全部展开且可被 Tab 聚焦的问题；同时修复长安装命令在窄屏撑破布局、畸形 hash 抛异常、复制降级后焦点丢失，以及筛选控件缺少原生按钮语义的问题
 - 构建脚本在主页注入锚点缺失时以非零码退出；README 注入会补齐缺失的触发词行并跳过围栏代码示例；frontmatter 支持 UTF-8 BOM 与数字缩进块标量

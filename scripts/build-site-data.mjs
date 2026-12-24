@@ -17,7 +17,8 @@ const FALLBACK_REPO = { user: 'uwakeme', repo: 'wake-skills', branch: 'main' };
 
 function gitOutput(args, cwd = REPO) {
   try {
-    return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    // stderr 显式 pipe 掉：无 origin / 无 origin/HEAD 时 git 会往 stderr 打 fatal，catch 只能吞异常吞不掉它。
+    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return '';
   }
@@ -247,6 +248,25 @@ export function injectReadme(readme, records, warnings = []) {
     updateFences();
   }
 
+  let start = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!fenced[i] && /^##\s+当前\s*skill\s*$/.test(lines[i])) { start = i; break; }
+  }
+  let sectionEnd = start;
+  if (start !== -1) {
+    sectionEnd = start + 1;
+    while (sectionEnd < lines.length && (fenced[sectionEnd] || !/^##\s/.test(lines[sectionEnd]))) sectionEnd += 1;
+    // 反向孤儿检测：marketplace 移除 skill 后 README 段落不会自动删（手写描述不替用户销毁），
+    // 但必须报出来——build 打告警、lint 把 warning 转成非零退出，不让 README 长期挂未登记 skill。
+    for (let i = start + 1; i < sectionEnd; i += 1) {
+      if (fenced[i]) continue;
+      const m = /^###\s+\[([^\]]+)\]\([^)]*\)/.exec(lines[i]);
+      if (m && !records.some((r) => r.name === m[1])) {
+        warnings.push('README「## 当前 skill」里的 "' + m[1] + '" 未登记到 marketplace.json（孤儿段落），脚本不自动删手写段落，请手工删除或恢复登记');
+      }
+    }
+  }
+
   const missing = records.filter((r) => !present.has(r.name));
   if (missing.length) {
     // 段落标题必须逐字是 `### [name](...)`：写成 #### / ## 或裸名字都会被判成"缺失"，
@@ -258,16 +278,10 @@ export function injectReadme(readme, records, warnings = []) {
         warnings.push('README 里 "' + r.name + '" 的段落标题是「' + hit.trim() + '」，不是 `### [' + r.name + '](./' + r.name + ')` 格式，已另补一段骨架，请手工合并以免重复');
       }
     }
-    let start = -1;
-    for (let i = 0; i < lines.length; i += 1) {
-      if (!fenced[i] && /^##\s+当前\s*skill\s*$/.test(lines[i])) { start = i; break; }
-    }
     if (start === -1) {
       // 静默不补比不补更糟：AGENTS.md 承诺新 skill 的 README 段落会自动补骨架。
       warnings.push('README 找不到「## 当前 skill」段，' + missing.length + ' 个 skill 的骨架段落未补：' + missing.map((r) => r.name).join('、'));
     } else {
-      let sectionEnd = start + 1;
-      while (sectionEnd < lines.length && (fenced[sectionEnd] || !/^##\s/.test(lines[sectionEnd]))) sectionEnd += 1;
       let insertAt = sectionEnd;
       while (insertAt > start + 1 && lines[insertAt - 1].trim() === '') insertAt -= 1;
       const additions = [];

@@ -72,11 +72,11 @@ git add .claude-plugin/marketplace.json <skill-name>/
 git commit -m "feat: 新增 <skill-name> 技能：<一句话>"
 ```
 
-pre-commit hook 检测到 `marketplace.json` 或 `SKILL.md` 进了暂存区，会自动跑 build，并把重新生成的 `docs/skills.json`、`docs/index.html` meta、`README.md` 元信息行一并纳入同一次提交。**你不需要手动 build 完再提交**。
+pre-commit hook 检测到 `SKILL.md`、`references/*.md`、`marketplace.json`、`package.json` 或 `scripts/` 进了暂存区，会在**暂存快照**里依次跑 `build-site-data.mjs` 和 `lint-skills.mjs`：build 生成的 `docs/skills.json`、`docs/index.html` 内联数据与 meta、`README.md` 版本号/触发词行会纳入同一次提交；lint 不通过（如 marketplace 与 plugin.json 版本脱节）会直接阻止提交。**你不需要手动 build 完再提交，但提交前跑一遍 `npm test` 依然推荐**。
 
-新 skill 的 README 段落也会自动补成骨架（标题行 + 触发词行），**描述段落留空待人工补**——那是人工内容，脚本不替你编。
+新 skill 的 README 段落也会自动补成骨架（标题行 + 触发词行），**描述段落留空待人工补**——那是人工内容，脚本不替你编。反过来，从 marketplace 移除的 skill 在 README「当前 skill」段里留下的孤儿段落不会被自动删（不替作者销毁手写文字），但会触发 `build` 告警并让 `npm run lint` 失败，需人工确认删除。
 
-hook 不会介入的情况：只改 README 散文、改主页样式等与 skill 数据无关的提交——这是有意的，别改 hook。
+hook 不会介入的情况：只改 README 散文、改主页样式或只改 `test/`——这是有意的，别改 hook。
 
 ### 5. 补 CHANGELOG
 
@@ -145,6 +145,7 @@ docs/skills.json                  # build 产物，勿手改
 | 告警 | 原因与处理 |
 | --- | --- |
 | `孤儿 skill：<name>/ 有 SKILL.md 但未登记到 marketplace.json` | 建了目录忘了登记，主页不会显示它 → 去 marketplace.json 补一项 |
+| `README「## 当前 skill」里的 "<name>" 未登记到 marketplace.json（孤儿段落）` | README 还留着已移除 skill 的段落（lint 会因此失败）→ 手工删掉该段或恢复登记 |
 | `marketplace 登记了 "<name>"，但目录 <name>/ 不存在` | marketplace 里有登记但目录没建或名字拼错 → 对齐两边 |
 | `"<name>" 缺字段 version/category/description_i18n` | marketplace 条目不完整 → 补齐字段，否则主页显示空值 |
 | `"<name>" 没有 SKILL.md` | 目录建了但主体文件没写 → 建 SKILL.md |

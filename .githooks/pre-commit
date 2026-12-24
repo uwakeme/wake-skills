@@ -12,9 +12,10 @@ set -e
 staged=$(git diff --cached --name-only)
 
 need_build() {
-  # 只看会影响生成物的输入：SKILL.md / marketplace.json / package.json / scripts/。
+  # 只看会影响生成物的输入：SKILL.md / references/*.md / marketplace.json / package.json / scripts/。
+  # references 文件清单会写进 skills.json 与主页，漏掉它会导致「提交成功、check 报漂移」。
   # test/ 不影响生成物，改测试不必重建并改写 README 与主页。
-  echo "$staged" | grep -q -E '(^|/)SKILL\.md$|^\.claude-plugin/marketplace\.json$|^package\.json$|^scripts/'
+  echo "$staged" | grep -q -E '(^|/)SKILL\.md$|(^|/)references/[^/]*\.md$|^\.claude-plugin/marketplace\.json$|^package\.json$|^scripts/'
 }
 
 GENERATED="docs/skills.json docs/index.html README.md"
@@ -27,8 +28,10 @@ if need_build; then
   trap 'rm -rf -- "$snapshot"' EXIT HUP INT TERM
   git checkout-index --all --prefix="$snapshot/"
 
-  if ! (cd "$snapshot" && node scripts/build-site-data.mjs); then
-    echo "pre-commit: build 失败，提交已阻止。修好后再提交。" >&2
+  # build 和 lint 都在暂存快照里跑：既不把工作区未暂存内容带进来，
+  # 也能在提交前拦住「marketplace 改了版本、plugin.json 没同步」这类 CI lint 失败。
+  if ! (cd "$snapshot" && node scripts/build-site-data.mjs && node scripts/lint-skills.mjs); then
+    echo "pre-commit: build 或 lint 失败，提交已阻止。修好后再提交。" >&2
     exit 1
   fi
 

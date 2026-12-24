@@ -2,8 +2,14 @@
 .zcode/
 .zcodeignore
 
-# 内部设计文档（plans/specs），不随 GitHub Pages 发布
+# 内部设计文档（plans/specs），不随 GitHub Pages 发布（保留给本地查阅）
 docs/superpowers/
 
 # pre-commit 钩子的临时快照目录（正常由 trap 清理，钩子被强杀时残留）
 .pre-commit.*
+
+# 本地审查/截图验证临时产物
+.verify-banner/
+.homepage-backup/
+review-briefs/
+.workbuddy-ai/

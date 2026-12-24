@@ -23,6 +23,8 @@
 
 ### Fixed
 
+- 修复 README 与仓库元信息不一致：`changelog-craft` 段落改为如实描述「展示草稿取得确认、明确授权才随提交，裸『提交 / commit』不触发」；新 skill 开发步骤补上 marketplace 登记与 `npm run build` / `npm run lint`；README 挂在线主页链接（带 `<!-- homepage-craft:homepage -->` 幂等标记）；GitHub 仓库 Website 字段从 `http://` 改为 `https://` 并更新正式仓库描述；`.gitignore` 补本地验证与交接临时目录并补文件末尾换行
+- `assets/banner.svg` 底部两行小字对比度不足（`#58657a` 13px 实测约 2.96:1、`#6f7c8f` 约 4.12:1）：统一提亮到 `#9aa7b8`，两条斜向光带峰值透明度 `.17`/`.14` 降到 `.12`/`.10`，叠加光带最坏位置对比度仍 ≥ 5.8:1
 - 修复主页深链三处问题：① 跳转改滚整行到顶部（`block: 'start'` + `instant`），不再把详情正文滚到视口中央、把技能标题挤出屏幕；② 展开改用 `history.pushState`（收起用 `replaceState`），并合并去重 `popstate`/`hashchange`，浏览器前进后退现在能真正逐个恢复展开态（后退到空 hash 收起对应项）；③ 切分类滤掉深链项时同步清掉 hash 与展开缓存，切回「全部」不再复活旧详情，仍可见项的展开状态跨筛选保留
 - 修复主页复制按钮 1.5 秒内连点两次后永久停在「已复制」的计时器竞态：原始文案只记一次，每次完成前清除上一次恢复定时器
 - 修复主页无障碍与详情展示：改 WAI-ARIA 手风琴结构（`h3 > button`、`aria-labelledby` 指向技能名、`aria-controls` 配对详情），去掉覆盖按钮内容的 `aria-label`（此前读屏只念名称和版本、读不到技能说明）；详情不再逐字复读行内摘要；触发词去掉裸反引号改可点击复制的 chip；references 链接补上 `ref-list` class 让既有胶囊样式真正生效；货架高容器 `.shelf` 去掉 `reveal` 并去掉桌面失效的旧 `.skill-row` 规则；移动端导航不再隐藏「技能 / 安装」入口

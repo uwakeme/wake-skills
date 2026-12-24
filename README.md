@@ -6,6 +6,8 @@
 
 个人 skill 仓库，一套 skill 同时适配两种格式：**Mavis skill**（每个 skill 一个目录，遵循 `mavis skill install <git-url>` 的标准约定）和 **ZCode 插件**（每个 skill 都带 `.claude-plugin/plugin.json` 清单，整个仓库可作为一个 ZCode 插件市场添加）。
 
+[在线主页](https://www.uwakeme.top/wake-skills/) <!-- homepage-craft:homepage -->
+
 > **Mavis** 是 MiniMax 出品的 self-hosted multi-agent runtime。skill 是给 agent 加能力的最小单元——一个 `SKILL.md` 加几份 `references/*.md` 就够了。
 
 ## 当前 skill
@@ -34,7 +36,7 @@ web-app / tutorial 类项目还会自动驱动浏览器拍下界面的真实截�
 
 ### [changelog-craft](./changelog-craft) `v0.1.1`
 
-维护符合 [Keep a Changelog 1.1.0](https://keepachangelog.com/zh-CN/1.1.0/) 规范、说人话的 CHANGELOG.md。双模式：提交时逐笔判定改动是否值得写一条（追加进 `Unreleased` 段、随同一次 commit 提交），发版时把 `Unreleased` 归段成新版本并对照 git log 补漏。纯写作边界——不碰 tag、不碰发布。
+维护符合 [Keep a Changelog 1.1.0](https://keepachangelog.com/zh-CN/1.1.0/) 规范、说人话的 CHANGELOG.md。双模式：写条目模式逐笔判定改动是否值得写一条，把草稿追加进 `Unreleased` 段，先展示给你确认，只有你明确授权才随同一次 commit 提交（裸说「提交 / commit」不会触发它）；发版模式把 `Unreleased` 归段成新版本并对照 git log 补漏。纯写作边界：不碰 tag、不碰发布。
 
 触发词：`生成 CHANGELOG`、`写 changelog`、`更新更新日志`、`这个版本改了啥`、`整理 release notes`、`提交前更新 CHANGELOG`、`这次提交也维护 CHANGELOG`。
 
@@ -97,12 +99,13 @@ mavis skill install https://github.com/uwakeme/wake-skills -a <agent-name>
 开发一个新 skill 时：
 
 1. 用 `mavis skill create <name> -a <agent> --file ./SKILL.md` 起骨架，或手写
-2. 跑 `node <skill-creator>/scripts/lint-skill.js <dir>` 验证
-3. 写一两个真实项目验证效果，再考虑发布
+2. 在 `.claude-plugin/marketplace.json` 的 `plugins[]` 里登记 `name`、`source`、`description`、`description_i18n`、`version`、`author`、`category`、`keywords`
+3. 跑 `node <skill-creator>/scripts/lint-skill.js <dir>` 验证单个 skill，再跑 `npm run build` 与 `npm run lint` 同步主页数据并检查仓库级一致性
+4. 写一两个真实项目验证效果，再考虑发布
 
 ### 新增 skill 后不用手改主页
 
-主页和上面这份 skill 列表都从 `.claude-plugin/marketplace.json` 自动生成。登记完 marketplace、跑一条命令即可：
+主页和上面这份 skill 列表都从 `.claude-plugin/marketplace.json` 自动生成。登记完 marketplace 后，可以跑一条命令同步：
 
 ```powershell
 npm run build   # 重新生成 docs/skills.json + 主页 meta + README 的版本号与触发词行
